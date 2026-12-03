@@ -368,7 +368,7 @@ class SeedVR2LoadTensorRTVAEEncoder(io.ComfyNode):
                     options=["auto", "256", "512", "768", "1024"],
                     default="auto",
                     optional=True,
-                    tooltip="Encoder engine spatial tile size. auto = prefer 512px, then 256px. "
+                    tooltip="Encoder engine spatial tile size. auto = largest available tile (1024 → 768 → 512 → 256). "
                             "256/512/768/1024 = use exactly that engine (e.g. vae_encoder_21f_tile256.rtxplan)."
                 ),
             ],
@@ -445,7 +445,7 @@ class SeedVR2LoadTensorRTVAEDecoder(io.ComfyNode):
                     options=["auto", "256", "512", "768", "1024"],
                     default="auto",
                     optional=True,
-                    tooltip="Decoder engine spatial tile size. auto = prefer 256px (512px as legacy fallback). "
+                    tooltip="Decoder engine spatial tile size. auto = largest available tile (1024 → 768 → 512 → 256). "
                             "256/512/768/1024 = use exactly that engine (e.g. vae_decoder_tile_256_21f.rtxplan)."
                 ),
             ],
