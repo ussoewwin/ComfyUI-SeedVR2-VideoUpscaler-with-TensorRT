@@ -251,6 +251,7 @@ def get_w4a8_mixed_precision_ops(compute_dtype: torch.dtype = torch.float16) -> 
 _W4A8_EFF_INSTALLED = False
 
 
+@torch._dynamo.disable
 def _efficient_w4a8_linear(x, qdata, s_rel, s_channel, codebook=None,
                            correction=None, bias=None, group_size=16,
                            convrot_groupsize=256, out_dtype=None):

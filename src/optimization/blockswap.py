@@ -139,6 +139,20 @@ def _log_swap_timing(debug, t_start: Optional[float], component_id, component_ty
         )
 
 
+@torch._dynamo.disable
+def _move_module(module: torch.nn.Module, device) -> None:
+    """Move a block between devices outside the compiled graph.
+
+    BlockSwap is an I/O side effect, not model math. If Dynamo traces
+    ``module.to()``, comfy_kitchen's QuantizedTensor ``_handle_to`` receives
+    Proxy tensors and W4A8's ``_validate_tensor_fields`` fails iterating
+    ``scale.shape``. Keeping the move dynamo-disabled makes the graph break
+    here and runs the move eagerly, while the block's own forward stays
+    compilable.
+    """
+    module.to(device, non_blocking=False)
+
+
 def get_module_memory_mb(module: torch.nn.Module) -> float:
     """
     Calculate memory usage of a module in MB.
@@ -503,13 +517,13 @@ def _wrap_block_forward(
             target_device = torch.device(model.main_device)
             
             if current_device != target_device:
-                self.to(model.main_device, non_blocking=False)
+                _move_module(self, model.main_device)
 
             # Execute forward pass with OOM protection
             output = original_forward(*args, **kwargs)
 
             # Move back to offload device
-            self.to(model.offload_device, non_blocking=False)
+            _move_module(self, model.offload_device)
             
             # Use dynamo-disabled helper to log timing (avoids compilation warnings)
             _log_swap_timing(debug, t_start, self._block_idx, "block")
