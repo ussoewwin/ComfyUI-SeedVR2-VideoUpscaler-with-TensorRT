@@ -244,7 +244,7 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
                     optional=True,
                     tooltip=(
                         "How to align video dimensions to model grid (default: 'pad (lossless)').\n"
-                        "• 'pad (lossless)': Lossless reflection padding to 16-multiple, restored after decoding.\n"
+                        "• 'pad (lossless)': Black (zero) padding to 16-multiple, restored after decoding.\n"
                         "• 'crop_16': Original SeedVR2 behavior. Automatically truncates odd dimensions to the nearest multiple of 16 (center crop).\n"
                         "  Completely eliminates edge noise/artifacts on non-standard aspect ratios by eliminating padding.\n"
                         "• 'crop_32': Truncates odd dimensions to multiple of 32 (center crop).\n"
