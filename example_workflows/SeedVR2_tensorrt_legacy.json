@@ -716,7 +716,7 @@
       ],
       "size": [
         340,
-        334
+        528
       ],
       "flags": {
         "pinned": true
@@ -789,13 +789,22 @@
           "hidden": false,
           "paused": false,
           "params": {
-            "filename": "183052_SeedVR_00001-audio.mp4",
-            "subfolder": "20261003",
+            "filename": "154019_SeedVR_00001-audio.mp4",
+            "subfolder": "20261204",
             "type": "output",
             "format": "video/nvenc_hevc-mp4",
             "frame_rate": 24,
-            "workflow": "183052_SeedVR_00001.png",
-            "fullpath": "D:\\USERFILES\\A1111\\outputs\\ComfyUI\\20261003\\183052_SeedVR_00001-audio.mp4"
+            "workflow": "154019_SeedVR_00001.png",
+            "fullpath": "D:\\USERFILES\\A1111\\outputs\\ComfyUI\\20261204\\154019_SeedVR_00001-audio.mp4",
+            "metadata": {
+              "kind": "video",
+              "width": 2560,
+              "height": 1440,
+              "duration": 10,
+              "fps": 24,
+              "frame_count": 240
+            },
+            "id": "66addb88-7b57-4732-b4a7-191f296ff0ac"
           },
           "muted": false
         }
@@ -815,13 +824,22 @@
           "hidden": false,
           "paused": false,
           "params": {
-            "filename": "183052_SeedVR_00001-audio.mp4",
-            "subfolder": "20261003",
+            "filename": "154019_SeedVR_00001-audio.mp4",
+            "subfolder": "20261204",
             "type": "output",
             "format": "video/nvenc_hevc-mp4",
             "frame_rate": 24,
-            "workflow": "183052_SeedVR_00001.png",
-            "fullpath": "D:\\USERFILES\\A1111\\outputs\\ComfyUI\\20261003\\183052_SeedVR_00001-audio.mp4"
+            "workflow": "154019_SeedVR_00001.png",
+            "fullpath": "D:\\USERFILES\\A1111\\outputs\\ComfyUI\\20261204\\154019_SeedVR_00001-audio.mp4",
+            "metadata": {
+              "kind": "video",
+              "width": 2560,
+              "height": 1440,
+              "duration": 10,
+              "fps": 24,
+              "frame_count": 240
+            },
+            "id": "66addb88-7b57-4732-b4a7-191f296ff0ac"
           },
           "muted": false
         }
@@ -1824,8 +1842,8 @@
     "ds": {
       "scale": 0.43056764313430274,
       "offset": [
-        2580.071168017842,
-        1360.8616474013525
+        2935.3303396884235,
+        1637.843089755052
       ]
     },
     "ue_links": [],
