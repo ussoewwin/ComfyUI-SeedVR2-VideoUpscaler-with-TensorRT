@@ -92,8 +92,8 @@
 
 #### 节点参数与设置
 
-- **`model`**：DiT 检查点（如 `seedvr2_7b_convrot_int8.safetensors`）。支持量化（INT8 / NVFP4）与 FP16 检查点。
-  - *W4A8 注意事项：* 在 DisTorch2 下加载 W4A8 模型反而会导致显存（VRAM）开销增加。因此 DisTorch2 不保证支持 W4A8 模型；运行 W4A8 检查点时请务必使用标准 / 传统加载器（**`SeedVR2 (Down)Load DiT Model`**）。
+- **`model`**：DiT 检查点（如 `seedvr2_7b_convrot_int8.safetensors`）。支持量化（INT8 / NVFP4 / W4A8）与 FP16 检查点。
+  - *W4A8 注意事项：* DisTorch2 的 packed-size 计算已计入 W4A8 的配套 scale 张量。W4A8 在 DisTorch2 下仍可能增加显存开销；运行 W4A8 检查点时，标准 / 传统加载器（**`SeedVR2 (Down)Load DiT Model`**）仍是推荐路径。
 - **`device`**：DiT 推理的计算设备。
 - **`attention_mode`**：注意力后端（与标准加载器相同）。
 - **`distorch2_enabled`**：启用 DisTorch2 放置。关闭时行为等同标准加载器。

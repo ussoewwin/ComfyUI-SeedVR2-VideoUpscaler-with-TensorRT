@@ -263,7 +263,7 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
     def execute(cls, image: torch.Tensor, dit: Dict[str, Any],
                 seed: int, resolution: int = 1080, max_resolution: int = 0, batch_size: int = 5,
                 uniform_batch_size: bool = False, temporal_overlap: int = 0, prepend_frames: int = 0,
-                color_correction: str = "wavelet", input_noise_scale: float = 0.0,
+                color_correction: str = "lab", input_noise_scale: float = 0.0,
                 latent_noise_scale: float = 0.0, offload_device: str = "none",
                 enable_debug: bool = False, safe_padding: bool = False, alignment_mode: str = "pad (lossless)",
                 vae_encode: Dict[str, Any] | None = None,

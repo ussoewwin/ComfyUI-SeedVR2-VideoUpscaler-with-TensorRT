@@ -118,8 +118,8 @@ The **`SeedVR2 (Down)Load DiT Model with Distorch2`** node hosts the entire (qua
 
 #### Node Parameters & Settings
 
-- **`model`**: DiT checkpoint (e.g. `seedvr2_7b_convrot_int8.safetensors`). Quantized (INT8 / NVFP4) and FP16 checkpoints are supported.
-  - *W4A8 Notice:* Running W4A8 models under DisTorch2 counterproductively increases VRAM consumption. Consequently, W4A8 operation is NOT guaranteed on DisTorch2; always use the standard/legacy loader (**`SeedVR2 (Down)Load DiT Model`**) for W4A8 models.
+- **`model`**: DiT checkpoint (e.g. `seedvr2_7b_convrot_int8.safetensors`). Quantized (INT8 / NVFP4 / W4A8) and FP16 checkpoints are supported.
+  - *W4A8 Notice:* W4A8 packs are accounted for by the DisTorch2 bridge's packed-size calculation, including companion scale tensors. W4A8 under DisTorch2 can still increase VRAM consumption; the standard/legacy loader (**`SeedVR2 (Down)Load DiT Model`**) remains the recommended path for W4A8 models.
 - **`device`**: Compute device for DiT inference.
 - **`attention_mode`**: Attention backend (identical to the standard loader).
 - **`distorch2_enabled`**: Enable DisTorch2 placement. When off, behaves like the standard loader.

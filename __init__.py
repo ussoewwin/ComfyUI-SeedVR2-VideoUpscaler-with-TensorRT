@@ -109,7 +109,7 @@ try:
     if _ready_count == len(_engines):
         print(f"[SeedVR2 TensorRT] ✅ All {len(_engines)} TensorRT RTX VAE engines ready (2x-5x acceleration active)")
     else:
-        print(f"[SeedVR2 TensorRT] ℹ️ {_ready_count}/{len(_engines)} RTX VAE engines ready (engines will build on first run with 'SeedVR2 Load TensorRT VAE Model')")
+        print(f"[SeedVR2 TensorRT] ℹ️ {_ready_count}/{len(_engines)} RTX VAE engines ready (build missing engines with the 'SeedVR2 Build TensorRT VAE Engines' node)")
 except Exception as _trt_sync_err:
     print(f"[SeedVR2 TensorRT] Warning during engine check: {_trt_sync_err}")
 
@@ -131,7 +131,6 @@ from .src.interfaces import (
     SeedVR2TorchCompileSettings,
     SeedVR2BuildTensorRTVAE,
     SeedVR2LoadTensorRTVAEEncoder,
-    SeedVR2LoadTensorRTVAEModel,
     SeedVR2LoadTensorRTVAEDecoder,
     SeedVR2SaveVideo,
 )
