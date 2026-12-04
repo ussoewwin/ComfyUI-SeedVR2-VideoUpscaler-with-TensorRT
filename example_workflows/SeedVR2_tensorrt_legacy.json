@@ -502,7 +502,7 @@
       ],
       "size": [
         340,
-        504.5809128630706
+        504
       ],
       "flags": {
         "pinned": true
@@ -1111,7 +1111,7 @@
         }
       },
       "widgets_values": [
-        1106131678387076,
+        27608892912806,
         "randomize",
         1080,
         0,
@@ -1128,7 +1128,7 @@
         "pad (lossless)"
       ],
       "widgets_values_named": {
-        "seed": 1106131678387076,
+        "seed": 27608892912806,
         "control_after_generate": "randomize",
         "resolution": 1080,
         "max_resolution": 0,
@@ -1213,7 +1213,7 @@
         }
       },
       "widgets_values": [
-        448095024400272,
+        698438457658885,
         "randomize",
         1080,
         0,
@@ -1230,7 +1230,7 @@
         "pad (lossless)"
       ],
       "widgets_values_named": {
-        "seed": 448095024400272,
+        "seed": 698438457658885,
         "control_after_generate": "randomize",
         "resolution": 1080,
         "max_resolution": 0,
@@ -1822,10 +1822,10 @@
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.4736244074477329,
+      "scale": 0.43056764313430274,
       "offset": [
-        3366.9199023744286,
-        1310.0174514792184
+        2580.071168017842,
+        1360.8616474013525
       ]
     },
     "ue_links": [],
