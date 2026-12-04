@@ -2,7 +2,7 @@
   "id": "e2c8e6ec-9e8a-4a81-a240-7e7d2befc2bf",
   "revision": 0,
   "last_node_id": 248,
-  "last_link_id": 394,
+  "last_link_id": 395,
   "nodes": [
     {
       "id": 59,
@@ -19,7 +19,7 @@
         "collapsed": false,
         "pinned": true
       },
-      "order": 6,
+      "order": 5,
       "mode": 0,
       "inputs": [
         {
@@ -173,7 +173,7 @@
       ],
       "size": [
         270,
-        188
+        122
       ],
       "flags": {
         "pinned": true
@@ -183,8 +183,7 @@
       "inputs": [
         {
           "name": "input1",
-          "shape": 7,
-          "type": "*",
+          "type": "INT",
           "link": 287
         },
         {
@@ -201,8 +200,8 @@
       "outputs": [
         {
           "label": "INT",
-          "name": "selected_value",
-          "type": "*",
+          "name": "INT",
+          "type": "INT",
           "links": [
             367
           ]
@@ -219,9 +218,10 @@
         }
       ],
       "properties": {
-        "cnr_id": "comfyui-impact-pack",
+        "aux_id": "ussoewwin/ComfyUI-Legacy-Tools",
         "ver": "8.28.0",
         "Node name for S&R": "ImpactSwitch",
+        "cnr_id": "comfyui-impact-pack",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -229,11 +229,11 @@
         }
       },
       "widgets_values": [
-        2,
+        1,
         false
       ],
       "widgets_values_named": {
-        "select": 2,
+        "select": 1,
         "sel_mode": false
       }
     },
@@ -501,8 +501,8 @@
         -1169.6091928232845
       ],
       "size": [
-        261,
-        460
+        340,
+        504.5809128630706
       ],
       "flags": {
         "pinned": true
@@ -624,14 +624,14 @@
         -1168.7077923684833
       ],
       "size": [
-        245.84375,
+        340,
         288
       ],
       "flags": {
         "collapsed": false,
         "pinned": true
       },
-      "order": 7,
+      "order": 6,
       "mode": 0,
       "inputs": [
         {
@@ -715,7 +715,7 @@
         -967.7826805627851
       ],
       "size": [
-        294.390625,
+        340,
         334
       ],
       "flags": {
@@ -844,14 +844,15 @@
         "pinned": true
       },
       "order": 1,
-      "mode": 4,
+      "mode": 0,
       "inputs": [],
       "outputs": [
         {
           "name": "TORCH_COMPILE_ARGS",
           "type": "TORCH_COMPILE_ARGS",
           "links": [
-            336
+            336,
+            395
           ]
         }
       ],
@@ -897,7 +898,7 @@
       "flags": {
         "pinned": true
       },
-      "order": 8,
+      "order": 7,
       "mode": 4,
       "inputs": [
         {
@@ -1122,7 +1123,9 @@
         0,
         0,
         "cpu",
-        false
+        false,
+        false,
+        "pad (lossless)"
       ],
       "widgets_values_named": {
         "seed": 1106131678387076,
@@ -1137,7 +1140,9 @@
         "input_noise_scale": 0,
         "latent_noise_scale": 0,
         "offload_device": "cpu",
-        "enable_debug": false
+        "enable_debug": false,
+        "safe_padding": false,
+        "alignment_mode": "pad (lossless)"
       }
     },
     {
@@ -1220,7 +1225,9 @@
         0,
         0,
         "cpu",
-        false
+        false,
+        false,
+        "pad (lossless)"
       ],
       "widgets_values_named": {
         "seed": 448095024400272,
@@ -1235,7 +1242,9 @@
         "input_noise_scale": 0,
         "latent_noise_scale": 0,
         "offload_device": "cpu",
-        "enable_debug": false
+        "enable_debug": false,
+        "safe_padding": false,
+        "alignment_mode": "pad (lossless)"
       }
     },
     {
@@ -1247,7 +1256,7 @@
       ],
       "size": [
         270,
-        162
+        122
       ],
       "flags": {
         "pinned": true
@@ -1257,8 +1266,7 @@
       "inputs": [
         {
           "name": "input1",
-          "shape": 7,
-          "type": "*",
+          "type": "SEEDVR2_VAE",
           "link": 377
         },
         {
@@ -1275,8 +1283,8 @@
       "outputs": [
         {
           "label": "SEEDVR2_VAE",
-          "name": "selected_value",
-          "type": "*",
+          "name": "SEEDVR2_VAE",
+          "type": "SEEDVR2_VAE",
           "links": [
             379,
             380
@@ -1295,9 +1303,10 @@
       ],
       "title": "Switch (Decode)",
       "properties": {
-        "cnr_id": "comfyui-impact-pack",
+        "aux_id": "ussoewwin/ComfyUI-Legacy-Tools",
         "ver": "8.28.3",
         "Node name for S&R": "ImpactSwitch",
+        "cnr_id": "comfyui-impact-pack",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -1322,7 +1331,7 @@
       ],
       "size": [
         270,
-        202
+        122
       ],
       "flags": {
         "pinned": true
@@ -1332,8 +1341,7 @@
       "inputs": [
         {
           "name": "input1",
-          "shape": 7,
-          "type": "*",
+          "type": "SEEDVR2_VAE",
           "link": 384
         },
         {
@@ -1345,23 +1353,13 @@
           "name": "input3",
           "type": "SEEDVR2_VAE",
           "link": null
-        },
-        {
-          "name": "input4",
-          "type": "SEEDVR2_VAE",
-          "link": null
-        },
-        {
-          "name": "input5",
-          "type": "SEEDVR2_VAE",
-          "link": null
         }
       ],
       "outputs": [
         {
           "label": "SEEDVR2_VAE",
-          "name": "selected_value",
-          "type": "*",
+          "name": "SEEDVR2_VAE",
+          "type": "SEEDVR2_VAE",
           "links": [
             386,
             387
@@ -1380,9 +1378,10 @@
       ],
       "title": "Switch (Encode)",
       "properties": {
-        "cnr_id": "comfyui-impact-pack",
+        "aux_id": "ussoewwin/ComfyUI-Legacy-Tools",
         "ver": "8.28.3",
         "Node name for S&R": "ImpactSwitch",
+        "cnr_id": "comfyui-impact-pack",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -1461,14 +1460,14 @@
       "flags": {
         "pinned": true
       },
-      "order": 5,
+      "order": 8,
       "mode": 0,
       "inputs": [
         {
           "name": "torch_compile_args",
           "shape": 7,
           "type": "TORCH_COMPILE_ARGS",
-          "link": null
+          "link": 395
         }
       ],
       "outputs": [
@@ -1483,11 +1482,12 @@
       "properties": {
         "aux_id": "ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT",
         "ver": "e1ad64bbc584d1b7b7e38464edb2907b010a79e5",
+        "Node name for S&R": "SeedVR2LoadDiTModel",
         "ue_properties": {
           "widget_ue_connectable": {},
-          "input_ue_unconnectable": {}
-        },
-        "Node name for S&R": "SeedVR2LoadDiTModel"
+          "input_ue_unconnectable": {},
+          "version": "7.8"
+        }
       },
       "widgets_values": [
         "seedvr2_7b_convrot_w4a8.safetensors",
@@ -1497,9 +1497,8 @@
         "cpu",
         false,
         true,
-        "spargeattn",
-        "0.5",
-        false
+        "flash_attn_2",
+        "0.5"
       ],
       "widgets_values_named": {
         "model": "seedvr2_7b_convrot_w4a8.safetensors",
@@ -1509,9 +1508,8 @@
         "offload_device": "cpu",
         "cache_model": false,
         "eject_models": true,
-        "attention_mode": "spargeattn",
-        "sparge_topk": "0.5",
-        "norm_bf16": false
+        "attention_mode": "flash_attn_2",
+        "norm_bf16": "0.5"
       }
     }
   ],
@@ -1545,14 +1543,6 @@
       122,
       0,
       111,
-      0,
-      "*"
-    ],
-    [
-      287,
-      122,
-      0,
-      194,
       0,
       "*"
     ],
@@ -1645,14 +1635,6 @@
       "IMAGE"
     ],
     [
-      377,
-      221,
-      0,
-      236,
-      0,
-      "SEEDVR2_VAE"
-    ],
-    [
       379,
       236,
       0,
@@ -1669,14 +1651,6 @@
       "SEEDVR2_VAE"
     ],
     [
-      384,
-      221,
-      0,
-      241,
-      0,
-      "SEEDVR2_VAE"
-    ],
-    [
       386,
       241,
       0,
@@ -1690,6 +1664,38 @@
       0,
       230,
       2,
+      "SEEDVR2_VAE"
+    ],
+    [
+      394,
+      248,
+      0,
+      229,
+      1,
+      "SEEDVR2_DIT"
+    ],
+    [
+      287,
+      122,
+      0,
+      194,
+      0,
+      "*"
+    ],
+    [
+      377,
+      221,
+      0,
+      236,
+      0,
+      "SEEDVR2_VAE"
+    ],
+    [
+      384,
+      221,
+      0,
+      241,
+      0,
       "SEEDVR2_VAE"
     ],
     [
@@ -1733,12 +1739,12 @@
       "SEEDVR2_VAE"
     ],
     [
-      394,
+      395,
+      199,
+      0,
       248,
       0,
-      229,
-      1,
-      "SEEDVR2_DIT"
+      "TORCH_COMPILE_ARGS"
     ]
   ],
   "groups": [
@@ -1816,15 +1822,15 @@
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.32349184307610995,
+      "scale": 0.4736244074477329,
       "offset": [
-        2984.797725080852,
-        1399.884211903619
+        3366.9199023744286,
+        1310.0174514792184
       ]
     },
     "ue_links": [],
     "links_added_by_ue": [],
-    "frontendVersion": "1.53.10",
+    "frontendVersion": "1.59.15",
     "VHS_latentpreview": false,
     "VHS_latentpreviewrate": 0,
     "VHS_MetadataImage": true,
@@ -1832,5 +1838,9 @@
     "workflowRendererVersion": "Vue-corrected",
     "anomalous_hashes": {}
   },
-  "version": 0.4
+  "version": 0.4,
+  "seed_widgets": {
+    "229": 0,
+    "230": 0
+  }
 }
