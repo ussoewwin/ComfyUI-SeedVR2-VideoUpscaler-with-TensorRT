@@ -179,6 +179,16 @@ Commit: `b900a2f` — `fix(compile): compile block forwards individually with Bl
 
 ---
 
+### 3.1 Source coverage
+
+This revision is based on a full-tree read audit: **436 files opened**, 239 text files (78,974 lines), 197 binaries hashed with SHA-256, and 131 Python files parsed with AST top-level symbols. The audit record is kept outside the public repository.
+
+Previously unread areas were read for this revision:
+
+- `src/models/video_vae_v3/modules/attn_video_vae.py` — `slicing_encode` / `slicing_decode` (first frame `INITIALIZING`, uniform `ACTIVE` chunks, causal memory cleared after), `tiled_encode` / `tiled_decode`.
+- `src/common/config.py` — `__inherit__` resolution, `MODEL_CLASSES`-first `import_item`, `create_object(..., **extra_kwargs)` construction-time ops injection.
+- `src/distorch2/wrappers.py` — DisTorch2 override factory, `virtual_vram_gb` / `donor_device` / `expert_mode_allocations` / `eject_models`, `register_patched_safetensor_modelpatcher()`.
+
 ## 4. Full Code
 
 ### 4.1 `src/optimization/blockswap.py` — hook-based movement
@@ -714,7 +724,7 @@ This establishes the boundary: movement eager, computation compiled.
 
 ### 5.5 Unverified / limits
 
-- The full 7B + 36 blocks + `sageattn_2` + 50-step production run was not completed in this measurement; the 7B log reached batch 14/14 and ended during its compile.
+- The full 7B + 36 blocks + `sageattn_2` + 50-step production run was not completed in this measurement. The 7B log reached batch 14/14 (355 kernels in batch 1 at 440.6 s, 0 new kernels in batches 2–13 at 19–20 s, 268 new kernels in batch 14) and ended during batch 14's compile; final output and Phase 3 were not observed.
 - Blockwise compile compiles each block separately; first-run compile time can exceed a whole-model compile (not yet benchmarked).
 - Movement stays eager, so BlockSwap PCIe transfer cost is not removed by compilation.
 - `max_autotune_gemm` is not selected on GPUs below inductor's 68-SM threshold (RTX 5060 Ti has 36 SM); this is unchanged PyTorch behavior.
