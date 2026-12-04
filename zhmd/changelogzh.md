@@ -7,6 +7,14 @@
 
 # 更新日志
 
+## v1.7.2 — 2026-12-04
+- **摘要：** ConvRot W4A8 DiT 模型在 BlockSwap 下的原生 torch.compile 支持：
+  - **W4A8 GEMM 注册为不透明自定义算子：** 将 ConvRot W4A8 线性核注册为 `torch.library.custom_op("seedvr2::w4a8_linear")`，并提供 `register_fake` 的 shape/dtype 实现。Dynamo 将 GEMM 作为单个图节点保留，运行时调用真实 CUDA 核，不再 trace 进入 `__dlpack__`/FakeTensor。
+  - **BlockSwap 设备搬移移出编译图：** 以 forward pre/post hook 取代在 forward 内调用 `module.to()` 的包装。block 的 forward 保持纯计算，设备搬移在编译后的 forward 外围以 eager 执行，`QuantizedTensor._handle_to` 不再收到 `torch.fx.Proxy`。
+  - **按 block 的编译边界：** BlockSwap 启用时，各 transformer block 与 I/O 组件的 forward 分别单独编译（`_apply_blockwise_compile`），模型 forward 保持 eager 并调度 hook 与已编译 block。由此消除 `TraceError: Proxy object cannot be iterated` 与 FakeTensor 的 `Cannot access data pointer`。
+  - **7B W4A8 + BlockSwap 36/36 实测：** batch 1 编译 355 个 kernel（440.6 s）；batch 2–13 命中缓存、无新 kernel（各 19–20 s）；batch 14（6/9 帧尾部形状）编译 268 个 kernel。`max_autotune_gemm` 仍受 inductor 的 68 SM 阈值约束；在 36 SM 的测试 GPU 上不会被选中（PyTorch 既有行为，非本版变更）。
+- **技术详情：** 参见 [v1.7.2 发行说明](v1.7.2.md) 获取完整说明
+
 ## v1.7.1 — 2026-10-28
 - **摘要：** TensorRT RTX 依赖栈更新：
   - **`tensorrt-rtx` 1.6.1.120 → 1.7.1.116：** TensorRT RTX 运行时升级至 1.7.1。使用 1.6.1 构建的引擎无法被 1.7.1 反序列化（`Serialization assertion stdVersionRead == kSERIALIZATION_VERSION failed`），升级后需重新构建既有 `.rtxplan` 引擎。

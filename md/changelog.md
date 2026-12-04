@@ -7,6 +7,14 @@
 
 # Changelog
 
+## v1.7.2 — 2026-12-04
+- **Summary:** Native torch.compile support for ConvRot W4A8 DiT models under BlockSwap:
+  - **W4A8 GEMM as an Opaque Custom Op:** Registered the ConvRot W4A8 linear kernel as `torch.library.custom_op("seedvr2::w4a8_linear")` with a `register_fake` shape/dtype implementation. Dynamo now keeps the GEMM as a single graph node and calls the real CUDA kernel at runtime, instead of tracing into `__dlpack__`/FakeTensor.
+  - **BlockSwap Device Moves Outside the Compiled Graph:** Replaced the forward wrapper that called `module.to()` with forward pre/post hooks. The block forward stays pure computation; the device move runs eagerly around the compiled forward, so `QuantizedTensor._handle_to` never receives `torch.fx.Proxy`.
+  - **Per-Block Compile Boundary:** When BlockSwap is active, each transformer block and I/O component forward is compiled individually (`_apply_blockwise_compile`), while the model forward stays eager and schedules the hooks and compiled blocks. This removes both `TraceError: Proxy object cannot be iterated` and the FakeTensor `Cannot access data pointer` failure.
+  - **Measured on 7B W4A8 + BlockSwap 36/36:** batch 1 compiled 355 kernels (440.6 s); batches 2–13 reused the cache with no new kernels (19–20 s each); batch 14 (6/9-frame tail shape) compiled 268 kernels. `max_autotune_gemm` remains governed by inductor's 68-SM threshold; on the 36-SM test GPU it is not selected (unchanged PyTorch behavior).
+- **Technical Details:** See [v1.7.2 Release Notes](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/releases/tag/v1.7.2) for complete explanation
+
 ## v1.7.1 — 2026-10-28
 - **Summary:** TensorRT RTX dependency stack update:
   - **`tensorrt-rtx` 1.6.1.120 → 1.7.1.116:** Updated the TensorRT RTX runtime to 1.7.1. Engines built with 1.6.1 cannot be deserialized by 1.7.1 (`Serialization assertion stdVersionRead == kSERIALIZATION_VERSION failed`), so existing `.rtxplan` engines must be rebuilt after upgrading.
