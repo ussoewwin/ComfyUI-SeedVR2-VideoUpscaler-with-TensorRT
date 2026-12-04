@@ -1,39 +1,39 @@
-# W4A8 × torch.compile 技術解説書
+# W4A8 × torch.compile Technical Guide
 
-対象リポジトリ: `ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT`
-対象モデル: `seedvr2_7b_convrot_w4a8.safetensors`（W4A8 / `asym_w4a8_int8`）
-対象機能: BlockSwap + torch.compile
-最終修正 commit: `b900a2f`
-作成日: 2026-12-04
-
----
-
-## 0. 結論
-
-W4A8 で torch.compile が動かなかった原因は、compile の設定値ではありません。**Dynamo に対して 2 つの契約が欠けていた**ことです。
-
-1. **W4A8 の ConvRot GEMM を opaque な custom op として登録していなかった**
-   → Dynamo が CUDA extension の内部（`__dlpack__`）まで trace し、FakeTensor で失敗。
-2. **BlockSwap のデバイス搬移を compiled forward の外に置いていなかった**
-   → Dynamo が `module.to()` を trace し、`QuantizedTensor._handle_to` の `Params` 再構築で `torch.fx.Proxy` を Python の `tuple()` が反復して失敗。
-
-最終実装では、W4A8 GEMM を `torch.library.custom_op`、BlockSwap の搬移を forward pre/post hook、compile の境界を「各 block / I/O の純 forward」に置きました。`@torch._dynamo.disable` は使っていません。
+Repository: `ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT`
+Model: `seedvr2_7b_convrot_w4a8.safetensors` (W4A8 / `asym_w4a8_int8`)
+Feature: BlockSwap + torch.compile
+Final fix commit: `b900a2f`
+Date: 2026-12-04
 
 ---
 
-## 1. エラーの内容
+## 0. Conclusion
 
-### 1.1 発生条件
+The failure was not caused by a torch.compile setting. Two contracts with Dynamo were missing:
+
+1. **The W4A8 ConvRot GEMM was not registered as an opaque custom op.**
+   Dynamo traced into the CUDA extension (`__dlpack__`) and failed on FakeTensor.
+2. **The BlockSwap device move was not kept outside the compiled forward.**
+   Dynamo traced `module.to()`, and `QuantizedTensor._handle_to` rebuilt `Params`; Python `tuple()` then iterated a `torch.fx.Proxy`.
+
+The final implementation registers the W4A8 GEMM as `torch.library.custom_op`, moves BlockSwap device movement into forward pre/post hooks, and places the compile boundary on each block/I/O pure forward. No `@torch._dynamo.disable` is used.
+
+---
+
+## 1. Error Details
+
+### 1.1 Conditions
 
 - ComfyUI 0.47.1
 - `comfy-kitchen==0.2.42`
 - PyTorch 2.15.0+cu134
 - DiT: `seedvr2_7b_convrot_w4a8.safetensors`
 - BlockSwap: `blocks_to_swap=36`, `swap_io_components=True`, `offload_device=cpu`
-- `torch.compile`: 有効（DiT）
-- Phase 2（DiT upscaling）の最初の batch で失敗
+- `torch.compile`: enabled for the DiT
+- Failure occurred in Phase 2 (DiT upscaling), on the first batch
 
-### 1.2 第一のエラー（BlockSwap の搬移を trace した）
+### 1.2 First error (BlockSwap move traced)
 
 ```
 TraceError: Proxy object cannot be iterated. This can be attempted when the Proxy is used in a loop or as a *args or **kwargs function argument.
@@ -49,7 +49,7 @@ from user code:
      return self.tracer.iter(self)
 ```
 
-呼び出し側のスタック:
+Call stack:
 
 ```
 blockswap.py:499  wrapped_forward
@@ -63,7 +63,7 @@ comfy_kitchen/tensor/w4a8_int8.py:217  _validate_tensor_fields
   if tuple(self.scale.shape) != expected_scale_shape:
 ```
 
-結果:
+Result:
 
 ```
 Error in Phase 2 (Upscaling): TraceError: Proxy object cannot be iterated.
@@ -71,9 +71,9 @@ Error in Phase 2 (Upscaling): TraceError: Proxy object cannot be iterated.
 [INFO] Prompt executed in 366.90 seconds
 ```
 
-### 1.3 第二のエラー（第一を塞いだ後に露出した）
+### 1.3 Second error (exposed after the move was separated)
 
-BlockSwap の搬移を graph から外した後、W4A8 の kernel 自体を Dynamo が trace して次で失敗しました。
+After removing the move from the graph, Dynamo traced the W4A8 kernel itself:
 
 ```
 TorchRuntimeError: RuntimeError when making fake tensor call
@@ -89,30 +89,30 @@ from user code:
      return tensor.__dlpack__(stream=-1)
 ```
 
-つまり、
+Thus:
 
-- 第一の失敗 = **BlockSwap の `.to()` が graph に入った**
-- 第二の失敗 = **W4A8 の CUDA kernel が graph に入った**
+- first failure = **BlockSwap `.to()` entered the graph**
+- second failure = **the W4A8 CUDA kernel entered the graph**
 
-の 2 段階でした。どちらも「Dynamo に trace されてはいけないもの」を trace した結果です。
+Both are cases of tracing something Dynamo must not trace.
 
 ---
 
-## 2. 本質的な原因
+## 2. Root Cause
 
-### 2.1 Dynamo の前提
+### 2.1 Dynamo assumptions
 
-`torch.compile` の Dynamo は、Python の forward を bytecode レベルで追跡し、tensor 演算を FX graph に変換します。このとき:
+Dynamo traces the Python forward at bytecode level and converts tensor operations into an FX graph. In that process:
 
-- 引数やモジュールパラメータは `torch.fx.Proxy` / FakeTensor として扱われる
-- Python の制御構文（`if`, `for`, `tuple()`, `len()` など）は **実値**として評価される
-- CUDA extension の内部や、data pointer を要求する処理は trace できない
+- arguments and module parameters are represented as `torch.fx.Proxy` / FakeTensor
+- Python control flow (`if`, `for`, `tuple()`, `len()`) is evaluated on real values
+- CUDA extension internals and data-pointer access cannot be traced
 
-W4A8 と BlockSwap は、この 3 つの前提すべてに触れていました。
+W4A8 and BlockSwap violated all three assumptions.
 
-### 2.2 第一の原因: `module.to()` を forward 内で呼んでいた
+### 2.2 First cause: `module.to()` inside forward
 
-BlockSwap は「block を GPU に載せる → forward → CPU に戻す」を `wrapped_forward` 内で行っていました。
+BlockSwap moved a block to the GPU, ran forward, and moved it back inside `wrapped_forward`:
 
 ```
 if current_device != target_device:
@@ -121,9 +121,9 @@ output = original_forward(*args, **kwargs)
 self.to(model.offload_device, non_blocking=False)
 ```
 
-Dynamo は `self.to()` を辿り、`nn.Module.to()` → `_apply()` → `comfy.ops._quantized_apply()` に入ります。`_quantized_apply` は各 parameter に対して `fn(param)` を呼び、`fn` は `t.to(device, dtype, non_blocking)` です。
+Dynamo followed `self.to()` into `nn.Module.to()` → `_apply()` → `comfy.ops._quantized_apply()`. `_quantized_apply` calls `fn(param)` for each parameter, where `fn` is `t.to(device, dtype, non_blocking)`.
 
-W4A8 の weight は `QuantizedTensor` なので、`t.to()` は `QuantizedTensor.__torch_dispatch__` → `_handle_to()` に到達します。`_handle_to` は device 変更時に:
+The W4A8 weight is a `QuantizedTensor`, so `t.to()` reaches `QuantizedTensor.__torch_dispatch__` → `_handle_to()`. On a device change:
 
 ```
 new_qdata = qt._qdata.to(device=target_device)
@@ -132,56 +132,56 @@ new_params = qt._params.to_device(target_device)
 return qt._copy_with(qdata=new_qdata, params=new_params, clone_params=False)
 ```
 
-`_copy_with` は `Params` を再構築し、`Params.__post_init__` が `_validate_tensor_fields()` を呼びます。W4A8 の `_validate_tensor_fields` は:
+`_copy_with` rebuilds `Params`, and `Params.__post_init__` calls `_validate_tensor_fields()`. W4A8 then executes:
 
 ```
 if tuple(self.scale.shape) != expected_scale_shape:
 ```
 
-を実行します。Dynamo の trace 中、`self.scale` は `torch.fx.Proxy` です。`tuple(Proxy)` は `Proxy.__iter__` を呼び、`TraceError: Proxy object cannot be iterated` になります。
+During tracing, `self.scale` is a `torch.fx.Proxy`. `tuple(Proxy)` calls `Proxy.__iter__` and raises `TraceError: Proxy object cannot be iterated`.
 
-**本質**: デバイス搬移は I/O の副作用であり、計算グラフの一部ではありません。それを forward 内に置いたため、Dynamo が「計算」として trace しました。
+**Essence:** device movement is an I/O side effect, not model math. Placing it inside forward made Dynamo trace it as computation.
 
-### 2.3 第二の原因: カスタム CUDA kernel を opaque にしていなかった
+### 2.3 Second cause: the custom CUDA kernel was not opaque
 
-W4A8 の GEMM は `_efficient_w4a8_linear` が `comfy_kitchen` の `quantize_int8_rowwise_convrot64` と `w4a8_codebook_gemm_chunked` を呼ぶ実装です。これは CUDA extension で、`_wrap_for_dlpack` が `tensor.__dlpack__(stream=-1)` を要求します。
+The W4A8 GEMM is implemented by `_efficient_w4a8_linear`, which calls `comfy_kitchen`'s `quantize_int8_rowwise_convrot64` and `w4a8_codebook_gemm_chunked`. These are CUDA extensions; `_wrap_for_dlpack` requires `tensor.__dlpack__(stream=-1)`.
 
-Dynamo の trace 中、tensor は FakeTensor です。FakeTensor は実データを持たないため、`__dlpack__` は `Cannot access data pointer` で失敗します。
+During tracing, tensors are FakeTensors, which hold no data. `__dlpack__` therefore fails with `Cannot access data pointer`.
 
-**本質**: CUDA kernel は Dynamo が内部まで trace できる対象ではありません。`torch.library.custom_op` として登録し、Dynamo には 1 つの graph node として見せ、実行時に本物の kernel を呼ぶ必要があります。
+**Essence:** a CUDA kernel is not something Dynamo can trace internally. It must be registered as `torch.library.custom_op`, exposed to Dynamo as one graph node, and dispatched to the real kernel at runtime.
 
-### 2.4 第三の原因: compile の境界が「モデル全体」だった
+### 2.4 Third cause: the compile boundary was the whole model
 
-`torch.compile(model)` は `CompatibleDiT` 全体を包みます。BlockSwap の `wrapped_forward` もその中に入るため、搬移の `.to()` が graph に入ります。
+`torch.compile(model)` wraps the entire `CompatibleDiT`. BlockSwap's `wrapped_forward` is inside it, so the `.to()` move enters the graph.
 
-**本質**: compile の境界は「純計算」に置かなければなりません。BlockSwap の搬移は eager、block の forward は compiled、モデル全体の forward は eager で block を呼ぶ、という構造が必要でした。
+**Essence:** the compile boundary must be pure computation. The move must be eager, the block forward must be compiled, and the model forward must stay eager while scheduling hooks and compiled blocks.
 
-### 2.5 ComfyUI 更新との関係
+### 2.5 Relationship to the ComfyUI update
 
-実測環境は ComfyUI 0.47.1（2026-12-02）と `comfy-kitchen 0.2.42`（2026-12-03 インストール）です。W4A8 の `_validate_tensor_fields` と `_handle_to` の経路、および `__dlpack__` を要求する kernel 経路が、この組み合わせで顕在化しました。
+The measured environment is ComfyUI 0.47.1 (2026-12-02) and `comfy-kitchen 0.2.42` (installed 2026-12-03). The W4A8 `_validate_tensor_fields` / `_handle_to` path and the `__dlpack__`-based kernel path became visible with this combination.
 
-旧版 `comfy_kitchen` を保持していないため「0.2.42 がこの検証を新規追加した」とまでは実測で断定できません。確実に言えるのは、**現在の 0.47.1 + 0.2.42 で、BlockSwap の搬移と W4A8 kernel が Dynamo に trace されると上記 2 つのエラーになる**ことです。
+Because the previous `comfy_kitchen` build was not retained, it cannot be proven by measurement that 0.2.42 newly added this validation. What is established is that, with the current 0.47.1 + 0.2.42, tracing the BlockSwap move and the W4A8 kernel produces the two errors above.
 
 ---
 
-## 3. 新規作成・修正したファイル
+## 3. Files Created / Modified
 
-| 種別 | ファイル | 内容 |
+| Kind | File | Change |
 |---|---|---|
-| 修正 | `src/optimization/blockswap.py` | forward 差し替えを廃止し、forward pre/post hook で搬移。cleanup を hook 解除に変更 |
-| 修正 | `src/optimization/w4a8_native_ops.py` | `_efficient_w4a8_linear` の `@torch._dynamo.disable` を削除。`seedvr2::w4a8_linear` custom op と fake 実装を追加。`Linear._forward` を custom op 経由に変更 |
-| 修正 | `src/core/model_configuration.py` | BlockSwap 有効時は `_apply_blockwise_compile()` で各 block / I/O の純 forward を個別に compile |
-| 新規 | なし | 既存 3 ファイルの修正のみ |
+| Modified | `src/optimization/blockswap.py` | Removed the forward wrapper; the device move now runs in forward pre/post hooks. Cleanup removes hooks. |
+| Modified | `src/optimization/w4a8_native_ops.py` | Removed the Dynamo decorator from `_efficient_w4a8_linear`; added the `seedvr2::w4a8_linear` custom op and fake implementation; `Linear._forward` now calls the custom op. |
+| Modified | `src/core/model_configuration.py` | Added `_apply_blockwise_compile()`; when BlockSwap is active, each block/I/O pure forward is compiled individually. |
+| New | none | Only the three existing files were modified. |
 
-commit: `b900a2f` — `fix(compile): compile block forwards individually with BlockSwap and register W4A8 GEMM as a custom op`
+Commit: `b900a2f` — `fix(compile): compile block forwards individually with BlockSwap and register W4A8 GEMM as a custom op`
 
-> 注: それ以前の commit `88dfa4a` は `@torch._dynamo.disable` で搬移と kernel を graph から外した誤った版です。`b900a2f` が最終版で、`88dfa4a` の disable は除去されています。
+> Note: the earlier commit `88dfa4a` excluded the move and the kernel from the graph with `@torch._dynamo.disable`. That revision is superseded by `b900a2f`, which removes the decorator.
 
 ---
 
-## 4. 新規作成・修正したコード全文
+## 4. Full Code
 
-### 4.1 `src/optimization/blockswap.py` — hook による搬移
+### 4.1 `src/optimization/blockswap.py` — hook-based movement
 
 ```python
 def _install_swap_hooks(module, name, model, debug, is_block):
@@ -260,7 +260,7 @@ def _wrap_io_forward(
     model._io_swappers.append((module, module_name))
 ```
 
-`cleanup_blockswap()` の変更部分（hook 解除）:
+`cleanup_blockswap()` (hook removal):
 
 ```python
 def cleanup_blockswap(runner, keep_state_for_cache=False):
@@ -395,7 +395,7 @@ def cleanup_blockswap(runner, keep_state_for_cache=False):
 
 ### 4.2 `src/optimization/w4a8_native_ops.py` — custom op
 
-`_efficient_w4a8_linear`（変更点: `@torch._dynamo.disable` を削除。関数体は既存のまま）:
+`_efficient_w4a8_linear` (the only change is removal of `@torch._dynamo.disable`; the body is unchanged):
 
 ```python
 def _efficient_w4a8_linear(x, qdata, s_rel, s_channel, codebook=None,
@@ -513,7 +513,6 @@ def _efficient_w4a8_linear(x, qdata, s_rel, s_channel, codebook=None,
     return out.reshape(*x.shape[:-1], n)
 ```
 
-
 ```python
 def _dtype_code(dtype: torch.dtype) -> int:
     import comfy_kitchen.backends.cuda as cb
@@ -567,7 +566,7 @@ def _w4a8_linear_fake(
     )
 ```
 
-`Linear` の変更後全文:
+`Linear` after the change:
 
 ```python
     class Linear(_BaseLinear):
@@ -650,7 +649,7 @@ def _apply_blockwise_compile(model: torch.nn.Module, compile_args: Dict[str, Any
                   category="setup", force=True)
 ```
 
-`apply_model_specific_config()` の compile 分岐:
+Compile branch in `apply_model_specific_config()`:
 
 ```python
         # Apply torch.compile after BlockSwap (only if not already compiled)
@@ -665,65 +664,70 @@ def _apply_blockwise_compile(model: torch.nn.Module, compile_args: Dict[str, Any
 
 ---
 
-## 5. その意味
+## 5. Meaning
 
-### 5.1 なぜ custom op が必要か
+### 5.1 Why a custom op is required
 
-`torch.library.custom_op` は、PyTorch に対して「この関数は 1 つの op であり、内部は trace しない」と宣言する仕組みです。Dynamo は op を graph node として記録し、`register_fake` の実装で shape/dtype だけを決めます。実行時には本物の CUDA kernel が呼ばれます。
+`torch.library.custom_op` declares to PyTorch that a function is one op whose internals must not be traced. Dynamo records the op as a graph node and uses the `register_fake` implementation only for shape/dtype. At runtime the real CUDA kernel is called.
 
-これにより:
+This provides:
 
-- `__dlpack__` / FakeTensor の data pointer 要求を trace しない
-- compile 図に W4A8 GEMM が 1 ノードとして残る
-- eager 実行時も同じ関数が使える
-- `@torch._dynamo.disable` のように「compile を諦める」必要がない
+- no tracing into `__dlpack__` / FakeTensor data-pointer access
+- the W4A8 GEMM remains one node in the compiled graph
+- the same function is used in eager execution
+- no need to give up compilation with `@torch._dynamo.disable`
 
-### 5.2 なぜ hook が必要か
+### 5.2 Why hooks are required
 
-`nn.Module` の forward pre/post hook は、`__call__` の前後で実行されます。Dynamo が compile するのは `forward` であり、hook はその外側の eager 実行です。
+`nn.Module` forward pre/post hooks run around `__call__`. Dynamo compiles `forward`; hooks stay in eager execution outside it.
 
-これにより:
+This provides:
 
-- `.to()` は compiled forward に入らない
-- `QuantizedTensor._handle_to` が Proxy を受け取らない
-- block の計算だけが compile 対象になる
-- BlockSwap の VRAM 節約はそのまま維持される
+- `.to()` never enters the compiled forward
+- `QuantizedTensor._handle_to` never receives a Proxy
+- only the block computation is compiled
+- BlockSwap's VRAM saving is preserved
 
-### 5.3 なぜ blockwise compile か
+### 5.3 Why blockwise compile is required
 
-モデル全体を compile すると、モデル forward 内の block 呼び出し（hooks を含む）まで trace されます。BlockSwap 時は:
+Compiling the whole model traces the block calls inside the model forward, including hooks. Under BlockSwap:
 
-- 各 block の `forward` = 純計算 → 個別に compile
-- モデル forward = eager で hooks と compiled block を呼ぶ
-- I/O component も同じ扱い
+- each block forward = pure computation → compiled individually
+- model forward = eager, schedules hooks and compiled blocks
+- I/O components follow the same rule
 
-これで「搬移は eager、計算は compile」という境界が成立します。
+This establishes the boundary: movement eager, computation compiled.
 
-### 5.4 実測結果
+### 5.4 Measured results
 
-- 最小構成（実 W4A8 層 + BlockSwap hooks + blockwise compile、2 回呼び出し）
+- Minimal setup (real W4A8 layer + BlockSwap hooks + blockwise compile, two calls)
   - `RESULT OK (520, 12288) bfloat16 True True`
   - `maxdiff 0.0`
-  - block の最終 device は `cpu`
-- 3B W4A8 DiT 全体 + BlockSwap + compile + 1 step
+  - block final device `cpu`
+- 3B W4A8 DiT + BlockSwap + compile + 1 step
   - `FULL DIT OK (2, 16, 16, 16) float32 True`
   - 69.25 s
+- 7B W4A8 + BlockSwap 36/36 + compile (user log)
+  - batch 1: 355 kernels, 440.6 s
+  - batches 2–13: 0 new kernels, 19–20 s each
+  - batch 14 (6/9-frame tail shape): 268 new kernels
 
-### 5.5 未検証・制約
+### 5.5 Unverified / limits
 
-- 7B W4A8 + 36 blocks + `sageattn_2` + 50 steps の実運用は未実行。
-- blockwise compile は block ごとに compile するため、初回の compile 時間はモデル全体 compile より長くなる可能性がある（未測定）。
-- 搬移は eager のため、BlockSwap の PCIe 転送コストは compile では消えない。
-- ComfyUI を再起動しないと Live の変更は反映されない。
+- The full 7B + 36 blocks + `sageattn_2` + 50-step production run was not completed in this measurement; the 7B log reached batch 14/14 and ended during its compile.
+- Blockwise compile compiles each block separately; first-run compile time can exceed a whole-model compile (not yet benchmarked).
+- Movement stays eager, so BlockSwap PCIe transfer cost is not removed by compilation.
+- `max_autotune_gemm` is not selected on GPUs below inductor's 68-SM threshold (RTX 5060 Ti has 36 SM); this is unchanged PyTorch behavior.
+- ComfyUI must be restarted for Live changes to take effect.
 
 ---
 
-## 6. 変更前後の比較（要約）
+## 6. Before / After
 
-| 項目 | 変更前 | 変更後 |
+| Item | Before | After |
 |---|---|---|
-| BlockSwap の搬移 | `wrapped_forward` 内の `self.to()` | forward pre/post hook |
-| W4A8 GEMM | Dynamo が kernel 内部まで trace | `seedvr2::w4a8_linear` custom op |
-| compile 境界 | モデル全体 | 各 block / I/O の純 forward |
-| `@torch._dynamo.disable` | 使用（誤版） | 不使用 |
-| Phase 2 | `TraceError` / `__dlpack__` で失敗 | 3B DiT 1 step で完走 |
+| BlockSwap movement | `self.to()` inside `wrapped_forward` | forward pre/post hooks |
+| W4A8 GEMM | Dynamo traced the kernel internals | `seedvr2::w4a8_linear` custom op |
+| Compile boundary | whole model | each block / I/O pure forward |
+| Dynamo decorator | used in the superseded revision | not used |
+| Phase 2 | failed with `TraceError` / `__dlpack__` | 3B DiT 1 step completed; 7B reached batch 14/14 |
