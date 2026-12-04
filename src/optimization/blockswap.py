@@ -122,13 +122,11 @@ def validate_blockswap_config(
 # Timing helpers marked to skip torch.compile tracing
 # These functions are excluded from Dynamo's graph tracing to avoid warnings
 # about non-traceable builtins like time.time(), but they still execute normally
-@torch._dynamo.disable
 def _get_swap_start_time(debug, enabled: bool) -> Optional[float]:
     """Get start time for swap operation if debug is enabled."""
     return time.time() if debug and enabled else None
 
 
-@torch._dynamo.disable  
 def _log_swap_timing(debug, t_start: Optional[float], component_id, component_type: str) -> None:
     """Log swap timing if start time was captured."""
     if debug and t_start is not None:
@@ -137,20 +135,6 @@ def _log_swap_timing(debug, t_start: Optional[float], component_id, component_ty
             duration=time.time() - t_start,
             component_type=component_type
         )
-
-
-@torch._dynamo.disable
-def _move_module(module: torch.nn.Module, device) -> None:
-    """Move a block between devices outside the compiled graph.
-
-    BlockSwap is an I/O side effect, not model math. If Dynamo traces
-    ``module.to()``, comfy_kitchen's QuantizedTensor ``_handle_to`` receives
-    Proxy tensors and W4A8's ``_validate_tensor_fields`` fails iterating
-    ``scale.shape``. Keeping the move dynamo-disabled makes the graph break
-    here and runs the move eagerly, while the block's own forward stays
-    compilable.
-    """
-    module.to(device, non_blocking=False)
 
 
 def get_module_memory_mb(module: torch.nn.Module) -> float:
@@ -462,84 +446,62 @@ def _log_memory_summary(
         debug.log(f"Total VRAM saved: {total_offloaded:.2f}MB (~{total_offloaded/1024:.2f}GB)", category="blockswap", indent_level=1)
 
 
+def _install_swap_hooks(module, name, model, debug, is_block):
+    if hasattr(module, "_blockswap_handles"):
+        return
+    model_ref = weakref.ref(model)
+    debug_ref = weakref.ref(debug) if debug is not None else (lambda: None)
+    module._module_name = name
+    module._blockswap_is_block = is_block
+
+    def pre_hook(mod, args):
+        m = model_ref()
+        d = debug_ref()
+        if m is None:
+            return None
+        if is_block and not (mod._block_idx <= m.blocks_to_swap):
+            return None
+        mod._swap_t_start = _get_swap_start_time(d, d.enabled if d else False)
+        target = torch.device(m.main_device)
+        if next(mod.parameters()).device != target:
+            mod.to(m.main_device, non_blocking=False)
+        return None
+
+    def post_hook(mod, args, output):
+        m = model_ref()
+        d = debug_ref()
+        if m is None:
+            return None
+        if is_block and not (mod._block_idx <= m.blocks_to_swap):
+            return None
+        mod.to(m.offload_device, non_blocking=False)
+        _log_swap_timing(d, mod._swap_t_start, getattr(mod, "_module_name", name),
+                         "block" if is_block else "I/O")
+        clear_memory(debug=d, deep=False, force=True, timer_name="blockswap_hook")
+        return None
+
+    module._blockswap_handles = [
+        module.register_forward_pre_hook(pre_hook),
+        module.register_forward_hook(post_hook),
+    ]
+
+
 def _wrap_block_forward(
     block: torch.nn.Module,
     block_idx: int,
     model: torch.nn.Module,
     debug: 'Debug'
 ) -> None:
-    """
-    Wrap individual transformer block forward for dynamic device swapping.
-    
-    Creates a wrapped forward method that automatically:
-    1. Moves block to GPU before computation
-    2. Executes original forward pass
-    3. Moves block back to offload device after computation
-    4. Logs timing and manages memory pressure
-    
-    Uses weak references to prevent memory leaks from closure retention.
-    
-    Args:
-        block: Individual transformer block to wrap
-        block_idx: Index of this block in model.blocks
-        model: Parent DiT model (used for device references)
-        debug: Debug instance for logging (required)
-    """
-    if hasattr(block, '_original_forward'):
-        return  # Already wrapped
+    """Keep the block forward pure and move the block in eager pre/post hooks.
 
-    # Store original forward method
-    original_forward = block.forward
-    
-    # Create weak references
-    model_ref = weakref.ref(model)
-    debug_ref = weakref.ref(debug)
-    
-    # Store block_idx on the block itself to avoid closure issues
+    The device move is I/O, not model math. With hooks it runs outside the
+    compiled forward, so torch.compile sees only the block computation and
+    W4A8 QuantizedTensor.to() is never traced as a Proxy.
+    """
+    if hasattr(block, "_blockswap_handles"):
+        return
     block._block_idx = block_idx
-    
-    def wrapped_forward(self, *args, **kwargs):
-        # Retrieve weak references
-        model = model_ref()
-        debug = debug_ref()
-        
-        if not model:
-            # Model has been garbage collected, fall back to original
-            return original_forward(*args, **kwargs)
-
-        # Check if block swap is active for this block
-        if hasattr(model, 'blocks_to_swap') and self._block_idx <= model.blocks_to_swap:
-            # Use dynamo-disabled helper to get start time (avoids compilation warnings)
-            t_start = _get_swap_start_time(debug, debug.enabled if debug else False)
-
-            # Only move to GPU if necessary
-            current_device = next(self.parameters()).device
-            target_device = torch.device(model.main_device)
-            
-            if current_device != target_device:
-                _move_module(self, model.main_device)
-
-            # Execute forward pass with OOM protection
-            output = original_forward(*args, **kwargs)
-
-            # Move back to offload device
-            _move_module(self, model.offload_device)
-            
-            # Use dynamo-disabled helper to log timing (avoids compilation warnings)
-            _log_swap_timing(debug, t_start, self._block_idx, "block")
-
-            # Reclaim this block's reserved VRAM before the next .to(GPU) (avoids reserved stacking between swaps)
-            clear_memory(debug=debug, deep=False, force=True, timer_name="wrap_block_forward")
-        else:
-            output = original_forward(*args, **kwargs)
-
-        return output
-
-    # Bind the wrapped function as a method to the block
-    block.forward = types.MethodType(wrapped_forward, block)
-    
-    # Store reference to original forward for cleanup
-    block._original_forward = original_forward
+    _install_swap_hooks(block, f"block_{block_idx}", model, debug, True)
 
 
 def _wrap_io_forward(
@@ -548,76 +510,12 @@ def _wrap_io_forward(
     model: torch.nn.Module,
     debug: 'Debug'
 ) -> None:
-    """
-    Wrap I/O component forward for dynamic device swapping.
-    
-    Similar to _wrap_block_forward but for I/O components (embeddings,
-    normalization layers, etc.). Handles swapping between GPU and CPU
-    during forward passes.
-    
-    Uses weak references to prevent circular dependencies and memory leaks.
-    
-    Args:
-        module: I/O component module to wrap
-        module_name: Name identifier for logging (e.g., 'x_embedder')
-        model: Parent DiT model (used for device references)
-        debug: Debug instance for logging (required)
-    """
-    if hasattr(module, '_is_io_wrapped') and module._is_io_wrapped:
+    """Same separation as _wrap_block_forward for I/O components."""
+    if hasattr(module, "_blockswap_handles"):
         debug.log(f"Reusing existing I/O wrapper for {module_name}", category="reuse")
-        return  # Already wrapped
-
-    # Store original forward method
-    original_forward = module.forward
-    
-    # Create weak references
-    model_ref = weakref.ref(model)
-    debug_ref = weakref.ref(debug) if debug else lambda: None
-    
-    # Store module name on the module itself
-    module._module_name = module_name
-    module._original_forward = original_forward
-    
-    def wrapped_io_forward(self, *args, **kwargs):
-        # Retrieve weak references
-        model = model_ref()
-        debug = debug_ref()
-        
-        if not model:
-            # Model has been garbage collected, fall back to original
-            return self._original_forward(*args, **kwargs)
-
-        # Use dynamo-disabled helper to get start time (avoids compilation warnings)
-        t_start = _get_swap_start_time(debug, debug.enabled if debug else False)
-        
-        # Check current device to avoid unnecessary moves
-        current_device = next(self.parameters()).device
-        target_device = torch.device(model.main_device)
-        
-        # Move to GPU for computation if needed
-        if current_device != target_device:
-            self.to(model.main_device, non_blocking=False)
-
-        # Execute forward pass
-        output = self._original_forward(*args, **kwargs)
-
-        # Move back to offload device
-        self.to(model.offload_device, non_blocking=False)
-        
-        # Use dynamo-disabled helper to log timing (avoids compilation warnings)
-        _log_swap_timing(debug, t_start, self._module_name, "I/O")
-
-        # Reclaim this I/O module's reserved VRAM before the next .to(GPU) (avoids reserved stacking between swaps)
-        clear_memory(debug=debug, deep=False, force=True, timer_name="wrap_block_forward")
-
-        return output
-    
-    # Bind as a method
-    module.forward = types.MethodType(wrapped_io_forward, module)
-    module._is_io_wrapped = True
-    
-    # Store module reference for restoration
-    if not hasattr(model, '_io_swappers'):
+        return
+    _install_swap_hooks(module, module_name, model, debug, False)
+    if not hasattr(model, "_io_swappers"):
         model._io_swappers = []
     model._io_swappers.append((module, module_name))
 
@@ -877,22 +775,22 @@ def cleanup_blockswap(runner, keep_state_for_cache=False):
     if hasattr(model, "dit_model"):
         model = model.dit_model
 
-    # 1. Restore block forward methods
+    # 1. Remove block swap hooks
     if hasattr(model, 'blocks'):
         restored_count = 0
         for block in model.blocks:
-            if hasattr(block, '_original_forward'):
-                block.forward = block._original_forward
-                delattr(block, '_original_forward')
+            handles = getattr(block, '_blockswap_handles', None)
+            if handles:
+                for handle in handles:
+                    handle.remove()
+                delattr(block, '_blockswap_handles')
                 restored_count += 1
-                
-                # Clean up wrapper attributes
-                for attr in ['_block_idx', '_model_ref', '_debug_ref', '_blockswap_wrapped']:
-                    if hasattr(block, attr):
-                        delattr(block, attr)
+            for attr in ['_block_idx', '_swap_t_start', '_blockswap_is_block', '_module_name']:
+                if hasattr(block, attr):
+                    delattr(block, attr)
         
         if restored_count > 0:
-            debug.log(f"Restored {restored_count} block forward methods", category="success")
+            debug.log(f"Removed block swap hooks from {restored_count} blocks", category="success")
 
     # 2. Restore RoPE patches
     if hasattr(model, '_rope_patches'):
@@ -905,17 +803,18 @@ def cleanup_blockswap(runner, keep_state_for_cache=False):
         debug.log(f"Restored {len(model._rope_patches)} RoPE methods", category="success")
         delattr(model, '_rope_patches')
 
-    # 3. Restore I/O component forward methods and move to offload device
+    # 3. Remove I/O swap hooks and move to offload device
     if hasattr(model, '_io_swappers'):
         for module, module_name in model._io_swappers:
-            if hasattr(module, '_original_forward'):
-                module.forward = module._original_forward
-                # Clean up wrapper attributes
-                for attr in ['_original_forward', '_model_ref', '_debug_ref', 
-                           '_module_name', '_is_io_wrapped']:
-                    if hasattr(module, attr):
-                        delattr(module, attr)
-        debug.log(f"Restored {len(model._io_swappers)} I/O components", category="success")
+            handles = getattr(module, '_blockswap_handles', None)
+            if handles:
+                for handle in handles:
+                    handle.remove()
+                delattr(module, '_blockswap_handles')
+            for attr in ['_swap_t_start', '_blockswap_is_block', '_module_name']:
+                if hasattr(module, attr):
+                    delattr(module, attr)
+        debug.log(f"Removed I/O swap hooks from {len(model._io_swappers)} components", category="success")
         delattr(model, '_io_swappers')
     
     # Move all IO components to offload device during full cleanup

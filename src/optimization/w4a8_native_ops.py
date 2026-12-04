@@ -216,17 +216,17 @@ def get_w4a8_mixed_precision_ops(compute_dtype: torch.dtype = torch.float16) -> 
                 and getattr(weight, "_layout_cls", None) == _LAYOUT
                 and p is not None
             ):
-                return _efficient_w4a8_linear(
+                return _w4a8_linear_op(
                     input,
                     weight._qdata,
                     p.scale,
                     getattr(p, "s_channel", None),
-                    codebook=getattr(p, "codebook", None),
-                    correction=getattr(p, "correction", None),
-                    bias=bias,
-                    group_size=int(getattr(p, "group_size", 16)),
-                    convrot_groupsize=int(getattr(p, "convrot_groupsize", 256)),
-                    out_dtype=getattr(p, "orig_dtype", input.dtype),
+                    getattr(p, "codebook", None),
+                    getattr(p, "correction", None),
+                    bias,
+                    int(getattr(p, "group_size", 16)),
+                    int(getattr(p, "convrot_groupsize", 256)),
+                    _dtype_code(getattr(p, "orig_dtype", input.dtype)),
                 )
             # Streamed/dequantized weight (non-quantized): regular linear.
             return torch.nn.functional.linear(input, weight, bias)
@@ -251,7 +251,6 @@ def get_w4a8_mixed_precision_ops(compute_dtype: torch.dtype = torch.float16) -> 
 _W4A8_EFF_INSTALLED = False
 
 
-@torch._dynamo.disable
 def _efficient_w4a8_linear(x, qdata, s_rel, s_channel, codebook=None,
                            correction=None, bias=None, group_size=16,
                            convrot_groupsize=256, out_dtype=None):
@@ -365,6 +364,57 @@ def _efficient_w4a8_linear(x, qdata, s_rel, s_channel, codebook=None,
         sx = sx * xs.to(out_dtype)
         out.addmm_(sx, correction.to(out_dtype))
     return out.reshape(*x.shape[:-1], n)
+
+def _dtype_code(dtype: torch.dtype) -> int:
+    import comfy_kitchen.backends.cuda as cb
+    return cb.DTYPE_TO_CODE.get(dtype, cb.DTYPE_TO_CODE[torch.bfloat16])
+
+
+def _code_dtype(code: int) -> torch.dtype:
+    import comfy_kitchen.backends.cuda as cb
+    for dtype, value in cb.DTYPE_TO_CODE.items():
+        if value == code:
+            return dtype
+    return torch.bfloat16
+
+
+@torch.library.custom_op("seedvr2::w4a8_linear", mutates_args=())
+def _w4a8_linear_op(
+    x: torch.Tensor,
+    qdata: torch.Tensor,
+    s_rel: torch.Tensor,
+    s_channel: Optional[torch.Tensor],
+    codebook: Optional[torch.Tensor],
+    correction: Optional[torch.Tensor],
+    bias: Optional[torch.Tensor],
+    group_size: int,
+    convrot_groupsize: int,
+    out_dtype_code: int,
+) -> torch.Tensor:
+    """Opaque ConvRot W4A8 GEMM for torch.compile.
+
+    The kernel launches a CUDA extension and cannot be traced. Registering it
+    as a custom op makes Dynamo keep it as one graph node and call the real
+    kernel at runtime, instead of tracing into __dlpack__/FakeTensor.
+    """
+    return _efficient_w4a8_linear(
+        x, qdata, s_rel, s_channel,
+        codebook=codebook, correction=correction, bias=bias,
+        group_size=group_size, convrot_groupsize=convrot_groupsize,
+        out_dtype=_code_dtype(out_dtype_code),
+    )
+
+
+@_w4a8_linear_op.register_fake
+def _w4a8_linear_fake(
+    x, qdata, s_rel, s_channel, codebook, correction, bias,
+    group_size, convrot_groupsize, out_dtype_code,
+):
+    return torch.empty(
+        (*x.shape[:-1], qdata.shape[0]),
+        dtype=_code_dtype(out_dtype_code),
+        device=x.device,
+    )
 
 
 def install_efficient_w4a8_forward() -> bool:

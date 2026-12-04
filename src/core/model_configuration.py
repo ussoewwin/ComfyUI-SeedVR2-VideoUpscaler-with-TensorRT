@@ -1334,7 +1334,10 @@ def apply_model_specific_config(model: torch.nn.Module, runner: VideoDiffusionIn
         # Check: model has _orig_mod attribute means it's already torch.compiled
         if hasattr(runner, '_dit_compile_args') and runner._dit_compile_args:
             if not hasattr(model, '_orig_mod'):
-                model = _apply_torch_compile(model, runner._dit_compile_args, "DiT", debug)
+                if getattr(runner, '_blockswap_active', False):
+                    _apply_blockwise_compile(model, runner._dit_compile_args, debug)
+                else:
+                    model = _apply_torch_compile(model, runner._dit_compile_args, "DiT", debug)
         
         runner.dit = model
 
@@ -1461,6 +1464,44 @@ def _configure_torch_compile(compile_args: Dict[str, Any], model_type: str,
         debug.log(f"Could not configure torch._dynamo settings: {e}", 
                  level="WARNING", category="setup", force=True, indent_level=1)
         return settings, False
+
+
+def _apply_blockwise_compile(model: torch.nn.Module, compile_args: Dict[str, Any],
+                            debug: Optional['Debug'] = None) -> None:
+    """Compile each block's pure forward while BlockSwap owns the device moves.
+
+    BlockSwap moves a block in forward pre/post hooks, outside the module's
+    forward. Compiling the whole model traces those hooks (and the W4A8
+    QuantizedTensor.to() inside them), so the compile boundary is the block
+    forward itself: every block and I/O component gets its own compiled
+    forward, and the hooks stay eager around it.
+    """
+    actual = model.dit_model if hasattr(model, "dit_model") else model
+    settings, _ = _configure_torch_compile(compile_args, "DiT", debug)
+    targets = []
+    blocks = getattr(actual, "blocks", None)
+    if blocks is not None:
+        targets.extend((f"block_{i}", block) for i, block in enumerate(blocks))
+    for name, child in actual.named_children():
+        if name != "blocks":
+            targets.append((name, child))
+    compiled = 0
+    for name, module in targets:
+        forward = module.forward
+        if getattr(forward, "_seedvr2_blockwise_compiled", False):
+            continue
+        try:
+            wrapped = torch.compile(forward, **settings)
+            wrapped._seedvr2_blockwise_compiled = True
+            module.forward = wrapped
+            compiled += 1
+        except Exception as e:
+            if debug:
+                debug.log(f"BlockSwap: torch.compile failed for {name}: {e}",
+                          level="WARNING", category="setup", force=True)
+    if debug:
+        debug.log(f"BlockSwap: compiled {compiled} block/I/O forward(s) individually",
+                  category="setup", force=True)
 
 
 def _apply_torch_compile(model: torch.nn.Module, compile_args: Dict[str, Any], 
