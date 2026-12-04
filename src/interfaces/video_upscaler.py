@@ -443,9 +443,9 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
         # TorchCompile args (optional connection, can be None)
         dit_torch_compile_args = dit.get("torch_compile_args")
         vae_torch_compile_args = encode_cfg.get("torch_compile_args")
-        # TRT パスでは torch.compile は不要（エンジン実行のため）なのでスキップする。
-        # ただし、TRT エンジンが無い場合は「自動フォールバック」になるため、
-        # フォールバック保険として torch.compile を残す。
+        # torch.compile is unnecessary on the TensorRT path (the engine runs the VAE).
+        # If no TensorRT engine is available, the node falls back automatically;
+        # keep torch.compile as the fallback safety net.
         _use_trt_vae = bool(
             encode_cfg.get("use_tensorrt_vae", False)
             or decode_cfg.get("use_tensorrt_vae", False)
@@ -457,7 +457,7 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
                 from ..core.trt_encoder import resolve_engine_frames as res_enc
                 from ..core.trt_decoder import resolve_engine_frames as res_dec
                 if res_enc() is not None or res_dec() is not None:
-                    vae_torch_compile_args = None  # TRT エンジン利用可能 → compile スキップ
+                    vae_torch_compile_args = None  # TensorRT engine available -> no compile
             except Exception:
                 pass
         

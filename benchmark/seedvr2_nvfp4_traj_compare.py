@@ -1,46 +1,9 @@
 #!/usr/bin/env python3
-"""
-SeedVR2 NVFP4 deterministic trajectory-divergence comparator (FP16 vs ConvRot NVFP4)
-=====================================================================================
-SeedVR2 版の決定論的・多シード軌跡比較ベンチマーク(HSWQ NVFP4 専用)。
+"""Deterministic multi-seed trajectory comparison benchmark for SeedVR2 HSWQ NVFP4.
 
-hswq の ``benchmark/zi_convrot_nvfp4_traj_compare.py``(Z Image 向け)を
-SeedVR2 videoupscaler 向けに移植したもの。既存の画像比較ベンチ
-(``seedvr2_nvfp4_bench_tc.py``)の「画像を入力 → 加工画像(超解像結果)を
-MSE / SSIM / diff PNG で比較する」ロジックはそのまま維持し、
-それ以外の機能(下記)を取り入れている。
-
-※ ConvRot INT8 と ConvRot NVFP4 は完全に別物のため、スクリプトも分離している。
-   本スクリプトは HSWQ NVFP4(comfy_quant nvfp4, optional ConvRot)専用。
-   INT8 用は ``seedvr2_int8_traj_compare.py``(混ぜるな)。
-
-取り入れた機能(参照: zi_convrot_nvfp4_traj_compare.py)
---------------------------------------------------------
-1. per-step latent 軌跡比較(EulerSampler にフックし、毎ステップの
-   noisy latent x とモデル予測 x0 の cosine / MSE を FP16 vs NVFP4 で比較)
-2. 多シード対応(--seeds "42,1337,7")。同一シード = 同一ノイズ。
-3. 分岐(bifurcation)検出:単一ステップでの cosine 急落 = 別画像への
-   軌道ジャンプ(単なる劣化ではない)を判定。
-4. 最終判定 same-image / drifted / bifurcated。
-5. GEMM モード要約(HSWQ TC W4A4 scaled_mm が実際に走ったか、
-   dequant fallback に落ちたか)。
-6. --tc / --parity による NVFP4 実行パスの明示的な強制。
-7. 決定論的比較のための cuDNN deterministic 固定。
-
-量化チェックポイントは HSWQ NVFP4(comfy_quant nvfp4, optional ConvRot)専用。
-comfy_quant マーカーをスキャンして NVFP4 レイヤー数と convrot レイヤー数を
-報告する。
-
---tc を使う場合のみ ``nvfp4_tc_patch.py``(HSWQ TC forward ブリッジ)が
-必要。探索順: --hswq_path → ComfyUI-HSWQ-Loader-and-Tools/nodes →
-本スクリプトと同じディレクトリ → $env:HSWQ_TC_PATCH_DIR。
-
-Usage:
-    python benchmark/seedvr2_nvfp4_traj_compare.py ^
-        --fp16  seedvr2_ema_7b_fp16.safetensors ^
-        --nvfp4 seedvr2_7b_hswq_nvfp4_convrot.safetensors ^
-        --vae   ema_vae_fp16.safetensors ^
-        [--image input.png] [--seeds "42,1337,7"] [--steps 50] [--cfg 7.5] [--tc]
+Compares FP16 and NVFP4 per-step latent trajectories (cosine / MSE), supports multiple seeds,
+detects bifurcation, reports GEMM mode, and fixes cuDNN determinism for reproducible runs.
+NVFP4 checkpoints only (comfy_quant nvfp4, optional ConvRot). INT8 and W4A8 are separate scripts.
 """
 from __future__ import annotations
 
@@ -396,12 +359,6 @@ def _build_cli_args(
 # =============================================================================
 # Trajectory hook — EulerSampler.sample monkey-patch
 # =============================================================================
-# SeedVR2 の DiT は src/common/diffusion/samplers/euler.py の EulerSampler で
-# サンプリングされる。ここにフックを入れ、毎ステップの
-#   x  : 現在の noisy latent
-#   x0 : モデル予測から schedule.convert_from_pred() で復元した clean 推定
-# を記録する。参照(zi_convrot_nvfp4_traj_compare.py)の callback
-# (step, x0, x, total_steps) と同じ規約にする。
 
 _TRAJ_CB = None
 _ORIG_EULER_SAMPLE = None
@@ -467,10 +424,6 @@ def _unpatch_euler_sampler() -> None:
 # =============================================================================
 # Config overrides (steps / cfg) — patch the factories used by infer.py
 # =============================================================================
-# generation_phases.py が runner.config.diffusion.timesteps.sampling.steps = 1
-# と直接書き換えるのと同じ流儀で、config オブジェクトの属性を上書きしてから
-# ファクトリを呼ぶ。cfg は VideoDiffusionInfer.inference の cfg_scale 引数
-# (None なら config 値)をパッチで差し替える。
 
 _ORIG_TIMESTEPS_FACTORY = None
 _ORIG_INFERENCE = None

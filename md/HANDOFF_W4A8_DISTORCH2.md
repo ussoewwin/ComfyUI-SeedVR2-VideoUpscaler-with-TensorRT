@@ -1,122 +1,99 @@
-# 引き継ぎ書: W4A8 × DisTorch2 完全対応（2026-10-05 17:16 時点）
+# Handoff: W4A8 × DisTorch2 Full Support (as of 2026-10-05 17:16)
 
-新チャットは本書だけで作業再開できること。全事実は実測ベース。未実測のものには【推定】と明記。
+A new chat can resume work from this document alone. All facts below are measured; unmeasured items are marked [ESTIMATE].
 
-## 0. タスク
+## 0. Task
 
-SeedVR2 TenseRT カスタムノードで、**W4A8（`seedvr2_7b_convrot_w4a8.safetensors`）を
-DisTorch2 の CPU オフロードで「他（INT8/NVFP4）と同じように」完全対応させる**。
-症状: W4A8 が全量 CPU に載らず `cuda:0` に 467MB（23 層）が残留 → Phase 2 VRAM が INT8 比 +2〜4GB。
+In the SeedVR2 TensorRT custom node, make **W4A8 (`seedvr2_7b_convrot_w4a8.safetensors`) fully work with DisTorch2 CPU offload in the same way as INT8/NVFP4**.
 
-## 1. 真因（実測で確定済み・変更不要）
+Symptom: W4A8 did not fit entirely on CPU; 467 MB (23 layers) remained on `cuda:0`, raising Phase 2 VRAM by 2–4 GB versus INT8.
 
-`src/core/distorch2_placement.py` の `_qt_storage_bytes()` が QuantizedTensor の `_qdata` のみ計上。
-W4A8 は fp8 グループ scale を `_qdata` と**別 storage**（`_params.scale`）に持つため過小計上:
+## 1. Root cause (confirmed by measurement; no further change needed)
 
-| 実測項目 | 値 |
+`_qt_storage_bytes()` in `src/core/distorch2_placement.py` counted only a QuantizedTensor's `_qdata`. W4A8 stores its fp8 group scale in a **separate storage** (`_params.scale`), so the size was underestimated:
+
+| Measured item | Value |
 |---|---|
-| `_qdata`（int4 パック） | 18.00 MB/層（shape (N, K/2) int8） |
-| `_params.scale`（weight_s_rel, fp8_e4m3） | 2.25 MB/層（shape (N, K/16)） |
-| `_params.s_channel`（fp32） | 0.047 MB/層 |
-| **合計（正）** | **20.30 MB/層** |
-| `_packed_model_bytes`（修正前） | 3.95 GB（実際 4.44 GB、差 0.49 GB） |
+| `_qdata` (int4 packed) | 18.00 MB/layer (shape (N, K/2) int8) |
+| `_params.scale` (weight_s_rel, fp8_e4m3) | 2.25 MB/layer (shape (N, K/16)) |
+| `_params.s_channel` (fp32) | 0.047 MB/layer |
+| **Correct total** | **20.30 MB/layer** |
+| `_packed_model_bytes` (before fix) | 3.95 GB (actual 4.44 GB, difference 0.49 GB) |
 
-差 0.49GB が DisTorch2 の cpu クォータ不足となり、`distorch_2.py` L519-520
-（クォータに収まらない block は compute_device へ）で 467MB が GPU に残った。
+The 0.49 GB shortfall made the DisTorch2 CPU quota insufficient; `distorch_2.py` L519-520 (blocks that do not fit the quota go to the compute device) left 467 MB on the GPU.
 
-**W4A8 の明示的判別（実測・確定）**: ComfyUI のレイアウトタグ `_layout_cls == "AsymW4A8Int8Layout"`。
-（旧実装の幅ヒューリスティック `_qdata.shape[1]*2 == weight.shape[1]` は **NVFP4 も真**になり、
-W4A8 と NVFP4 を混ぜていた → §2.1 で修正済み。INT8 は full-width なので偽、通常 tensor も偽）。
+**Explicit W4A8 detection (measured):** the ComfyUI layout tag `_layout_cls == "AsymW4A8Int8Layout"`. The old width heuristic `_qdata.shape[1]*2 == weight.shape[1]` was also true for NVFP4 and mixed W4A8 with NVFP4; this was fixed in §2.1. INT8 is full-width, so the heuristic was false there; normal tensors were also false.
 
-## 2. 適用済みの修正（GitHub=origin/main=LIVE、HEAD 三者一致）
+## 2. Applied fixes (GitHub = origin/main = LIVE, all three at the same HEAD)
 
-**HEAD: `7d1c391`**（blob `a2718c4`、GitHub/LIVE/origin/main 三者一致・両者 clean・実測済み）
+**HEAD: `7d1c391`** (blob `a2718c4`, GitHub/LIVE/origin/main identical, both clean, measured)
 
 - `d406dc1` fix(distorch2): count W4A8 companion scale tensors in packed size
-- `bdf236e` refactor(w4a8): 専用 2 関数に分割（`_is_w4a8_quant` / `_w4a8_storage_bytes`）
-- `7d1c391` fix(w4a8): **判別を明示化** — 幅ヒューリスティックを廃止し `_layout_cls` タグで判別（§2.1）
+- `bdf236e` refactor(w4a8): split into two dedicated functions (`_is_w4a8_quant` / `_w4a8_storage_bytes`)
+- `7d1c391` fix(w4a8): make detection explicit — remove the width heuristic and use the `_layout_cls` tag (§2.1)
 
-### 2.1 分離不徹底の発見と修正（`7d1c391`・実測）
+### 2.1 Separation defect found and fixed (`7d1c391`, measured)
 
-**旧判別式 `_qdata.shape[1]*2 == weight.shape[1]` は NVFP4 でも真になり、NVFP4 が W4A8 専用経路に混入していた。**
-（int4 パックの W4A8 も fp4 パックの NVFP4 も、いずれも最終次元が半幅のため。→ 分離違反）
+The old test `_qdata.shape[1]*2 == weight.shape[1]` was also true for NVFP4, so NVFP4 entered the W4A8-only path (both int4-packed W4A8 and fp4-packed NVFP4 have a half-width last dimension — a separation violation).
 
-修正後（実測・1 層 N=12288 K=3072）:
+After the fix (measured, one layer N=12288, K=3072):
 
-| 形式 | `_layout_cls` | `_qdata` | is_w4a8 | `_qt_storage_bytes` |
+| Format | `_layout_cls` | `_qdata` | is_w4a8 | `_qt_storage_bytes` |
 |---|---|---|---|---|
-| W4A8 | AsymW4A8Int8Layout | int8 | **True** | **20.30 MB**（専用経路） |
-| INT8 | TensorWiseINT8Layout | int8 | False | 36.00 MB（通用経路・不変） |
-| NVFP4 | TensorCoreNVFP4Layout | uint8 | **False**（修正前 True=バグ） | 18.00 MB（通用経路） |
-| fp16 | - | - | False | 72.00 MB（不変） |
+| W4A8 | AsymW4A8Int8Layout | int8 | **True** | **20.30 MB** (dedicated path) |
+| INT8 | TensorWiseINT8Layout | int8 | False | 36.00 MB (common path, unchanged) |
+| NVFP4 | TensorCoreNVFP4Layout | uint8 | **False** (before fix: True = bug) | 18.00 MB (common path) |
+| fp16 | - | - | False | 72.00 MB (unchanged) |
 
-判別は `_layout_cls == "AsymW4A8Int8Layout"`。タグ欠落時のみ Params スキーマ
-（`scale` + `s_channel` + `group_size` の同時保持）でフォールバック。INT8/NVFP4 は一致しない。
-`_w4a8_storage_bytes` と通用経路は不変。
+Detection is `_layout_cls == "AsymW4A8Int8Layout"`. Only when the tag is absent does it fall back to the Params schema (`scale` + `s_channel` + `group_size` together). INT8/NVFP4 do not match. `_w4a8_storage_bytes` and the common path are unchanged.
 
-### 2.2 同日の他コミット
+### 2.2 Other commits from the same day
 
-- `c43d353`（同日朝の混成コミット、Owner 作業 stash 由来）:
-  - `dit_model_loader_distorch.py`: `build_distorch2_allocation_string` が `virtual_vram_gb<=0` で
-    `""` を返し上流計算機（論理 dtype 4 倍過大）経路に落ちていたのを修正。vv<=0 でも
-    `"#cuda:0;0.0;cpu"` を返し packed-size bridge（INT8/NVFP4 と同一路径）に通す
-  - その他: `[P2MEM]`/`[P2LIVE]`/`[DITMEM]`/`[BLKMEM]`/`[ATTMEM]`/`[FTM]` プローブ、
-    `rope.py` `__ROPE_NO_FP32__`（q/k fp32 強制除去、実測 peak -3.37GB 相当のfp32コピー排除、cos 0.999997）
+- `c43d353` (mixed commit from the morning, originated from an Owner work stash):
+  - `dit_model_loader_distorch.py`: `build_distorch2_allocation_string` returned `""` when `virtual_vram_gb<=0`, falling into the upstream calculator path (overestimating logical dtype by 4x). Now it returns `"#cuda:0;0.0;cpu"` even for vv<=0 and goes through the packed-size bridge (the same path as INT8/NVFP4).
+  - Other: `[P2MEM]`/`[P2LIVE]`/`[DITMEM]`/`[BLKMEM]`/`[ATTMEM]`/`[FTM]` probes, `rope.py` `__ROPE_NO_FP32__` (force-remove q/k fp32; measured peak reduction equivalent to -3.37 GB by removing fp32 copies, cos 0.999997).
 
-## 3. 検証済み（実測）
+## 3. Verified (measured)
 
-| ケース | 結果 |
+| Case | Result |
 |---|---|
-| W4A8 1 層 `_qt_storage_bytes` | 18.00 → **20.30 MB** ✓ |
-| INT8 1 層 | **36.00 MB 不変** ✓（他への影響ゼロ） |
-| NVFP4 1 層 | is_w4a8 **False**・18.00 MB（通用経路）✓（修正前 True=混入バグ） |
-| plain fp16 | 0.019 MB 不変 ✓ |
-| 全 109 .py `py_compile`（GitHub/LIVE 両方） | OK ✓ |
-| GitHub↔LIVE↔origin/main | HEAD `7d1c391` 三者一致・dirty なし ✓ |
+| W4A8 one layer `_qt_storage_bytes` | 18.00 → **20.30 MB** OK |
+| INT8 one layer | **36.00 MB unchanged** OK (zero impact on others) |
+| NVFP4 one layer | is_w4a8 **False**, 18.00 MB (common path) OK (before fix: True = mixed-in bug) |
+| plain fp16 | 0.019 MB unchanged OK |
+| all 109 `.py` `py_compile` (GitHub and LIVE) | OK |
+| GitHub ↔ LIVE ↔ origin/main | HEAD `7d1c391` identical, no dirty files OK |
 
-検証スクリプト: `.openclaw/tmp/verify_sep.py`（W4A8/INT8 の 2 形式。関数抽出実行式）
-3 形式（W4A8/INT8/NVFP4/fp16 の分離判定）は `.openclaw/tmp/verify_sep_full.py`。2 形式版は NVFP4 混入を見落とすため、分離検証には 3 形式版を使うこと。
-※ いずれも GitHub パス基準。LIVE 検証は REPO パスを LIVE クローンに差し替えて実行（両方で実測一致済み）。
+Verification scripts: `.openclaw/tmp/verify_sep.py` (W4A8/INT8 two formats; function extraction execution) and `.openclaw/tmp/verify_sep_full.py` (W4A8/INT8/NVFP4/fp16 separation). The two-format version misses the NVFP4 mixture; use the three-format version for separation checks. Both were run against the GitHub path; LIVE checks used the LIVE clone path and matched.
 
-## 4. 未実施（新チャットの第一作業）
+## 4. Not yet done (first work in the new chat)
 
-1. **実機 run（ご主人様操作領域）**: W4A8 で DisTorch2 有効 run し、
-   `DisTorch2 Model Final Device/Layer Assignments` の `cpu` が **100%**（cuda 残留 0）になるか確認。
-   期待ログ: `packed model size: 4.4xGB`（3.98GB より増える）→ `keep 0.00GB on cuda:0, host 4.4xGB on cpu`。
-   ※ `_LayerDistribution` の `_LockedLinear 4542.87MB` と一致するはず。
-2. **確認後**: 残留が消えれば Phase 2 VRAM ピークが INT8 並み（15GB 台、プローブ分約2GB含む）に下がるか観測。
-3. **残留が残る場合の次の仮説（未検証・【推定】と扱う）**: `analyze_safetensor_loading` の
-   TAIL から逆順 fit による端数残り（L510-520）。その場合はクォータ丸め（4.4xGB vs cpu 割当）を先に疑う。
-4. **NVFP4**: 判別バグ（§2.1）修正で通用経路に戻った（実測）。実機 run での経路確認は未実施。
-5. **プローブ撤去**: 原因確定が済んだら `[P2MEM]`/`[P2LIVE]`/`[DITMEM]`/`[BLKMEM]`/`[ATTMEM]`/`[FTM]` と
-   `_SEEDVR2_*` マーカー部を撤去するかご主人様に確認（「消すな」指示が先、撤去指示が後なら指示優先）。
+1. **Real run (Owner operation):** enable DisTorch2 with W4A8 and confirm that `DisTorch2 Model Final Device/Layer Assignments` shows `cpu` at **100%** (zero cuda residue). Expected log: `packed model size: 4.4xGB` (larger than 3.98 GB) → `keep 0.00GB on cuda:0, host 4.4xGB on cpu`. It should match `_LayerDistribution` `_LockedLinear 4542.87MB`.
+2. **After confirmation:** observe whether Phase 2 VRAM peak falls to the INT8 level (around 15 GB, including about 2 GB of probes).
+3. **If residue remains, next hypothesis (unverified, treat as [ESTIMATE]):** the reverse-fit tail remainder in `analyze_safetensor_loading` (L510-520). In that case, suspect the quota rounding first (4.4xGB versus the CPU allocation).
+4. **NVFP4:** the detection bug (§2.1) is fixed and it is back on the common path (measured). Real-run path confirmation is not done.
+5. **Probe removal:** once the cause is settled, remove `[P2MEM]`/`[P2LIVE]`/`[DITMEM]`/`[BLKMEM]`/`[ATTMEM]`/`[FTM]` and `_SEEDVR2_*` markers after asking the Owner ("do not delete" instructions take precedence; if a removal instruction comes later, that instruction wins).
 
-## 5. 環境・同期ルール（厳守）
+## 5. Environment and sync rules (strict)
 
-- 作業先: GitHub `D:\USERFILES\GitHub\ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT`
-  LIVE `D:\USERFILES\ComfyUI\ComfyUI\custom_nodes\ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT`
-  （同一 remote `ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT` の別クローン。
-  **両方 commit/push・pull して blob hash 一致を毎回実測**。Get-FileHash は改行変換で不一致表示になるため
-  `git hash-object` で比較）
-- Python は `D:\USERFILES\ComfyUI\python_embeded\python.exe` のみ。スクリプトは
-  `.openclaw/tmp/*.py` に書いて `-X utf8` 実行（インライン -c は quoting 事故りやすい）
-- ComfyUI 稼働中の実機 GPU 検証禁止（run はご主人様操作）
+- Work tree: GitHub `D:\USERFILES\GitHub\ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT`; LIVE `D:\USERFILES\ComfyUI\ComfyUI\custom_nodes\ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT` (separate clones of the same remote `ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT`). **Commit/push and pull both, and verify blob hash every time.** `Get-FileHash` reports false mismatches due to line-ending conversion; compare with `git hash-object`.
+- Python: only `D:\USERFILES\ComfyUI\python_embeded\python.exe`. Write scripts to `.openclaw/tmp/*.py` and run with `-X utf8` (inline `-c` is prone to quoting accidents).
+- Do not run real-GPU verification while ComfyUI is running (the Owner performs runs).
 
-## 6. 紅線（ご主人様ルール・違反=死刑）
+## 6. Red lines (Owner rules; violation = death)
 
-- **distorch2 の「ロジック」改变絶対禁止**（計算式・既存動作）。**追加は可**。判別は**明示的に分離**
-  （専用関数・専用パス。条件分岐で混ぜるな。Owner 基本哲学「分離、分岐、絶対混ぜるな」）
-- **GPU 常駐 etc. distorch2 の CPU オフロード目的と逆の提案絶対禁止**
-- 実測なしの断定禁止。【推定】明示。Owner 提供データを自分の実測と書くな。台詞捏造禁止
-- 「判断しません」「指示待ち」は逃走。**判断して即実行**。ただし対象取り違え前に一言明示
-- 文字化けした短いメッセージ = 激怒。**確認で止まるな。文脈から最善解釈即実行**
-- 同期ルール無視・LIVE 上書き前的未コミット確認・deleteAfterRun・大量出力・ポーリング監視禁止
+- **Never change DisTorch2 logic** (formulas, existing behavior). Additions are allowed. Detection must be **explicitly separated** (dedicated functions/paths; do not mix with conditionals. Owner philosophy: "separate, branch, never mix").
+- **Never propose anything contrary to DisTorch2's purpose**, such as keeping models resident on the GPU.
+- No assertions without measurement. Mark [ESTIMATE]. Do not present Owner-provided data as your own measurement. Do not fabricate quotes.
+- "I will not judge" / "waiting for instructions" is escape. **Judge and execute immediately.** State your interpretation in one line before touching an object that could be mistaken.
+- A garbled short message = anger. **Do not stop to confirm; interpret from context and execute the best action immediately.**
+- Do not violate sync rules, overwrite LIVE without checking for uncommitted work, use deleteAfterRun, produce huge outputs, or poll running tasks.
 
-## 7. 参考データ（実測）
+## 7. Reference data (measured)
 
-- W4A8 safetensors: 4.44GB。キー内訳 weight 3.952GB / weight_s_rel 0.475GB / s_channel 0.007GB / bias 0.0025GB
-- INT8: 7.76GB（_qdata full-width 36.047MB/層、scale 0.047MB/層）
-- 実機ログ（Owner 提供 16:42）: `cuda:0,0.0000;cpu,0.0646` / `_LockedLinear 294 4542.87MB` / `cpu 270 4075.42MB 89.7%` + `cuda:0 23 467.07MB 10.3%`
-- virtual_vram_gb 実測表: 0→cuda 0.2503 / 2→0.1245 / 4以上→cuda 0.0000（vv=min(vv,packed) で全量 cpu 行き）
-- sparge 高速化は v1.6.1 で完成済み（`compatibility.py` は無変更。v1.6.1 以降に sparge 改変なし）
-- LIVE の stash 4 件は**触っていない**（残置。削除指示なし）
+- W4A8 safetensors: 4.44 GB. Key breakdown: weight 3.952 GB / weight_s_rel 0.475 GB / s_channel 0.007 GB / bias 0.0025 GB.
+- INT8: 7.76 GB (`_qdata` full-width 36.047 MB/layer, scale 0.047 MB/layer).
+- Real log (Owner-provided, 16:42): `cuda:0,0.0000;cpu,0.0646` / `_LockedLinear 294 4542.87MB` / `cpu 270 4075.42MB 89.7%` + `cuda:0 23 467.07MB 10.3%`.
+- virtual_vram_gb measured: 0→cuda 0.2503 / 2→0.1245 / 4+→cuda 0.0000 (vv=min(vv,packed) sends everything to CPU).
+- Sparge speed work was completed in v1.6.1 (`compatibility.py` unchanged; no sparge changes after v1.6.1).
+- LIVE's four stashes are **untouched** (left in place; no deletion instruction).

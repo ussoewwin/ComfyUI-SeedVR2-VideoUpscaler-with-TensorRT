@@ -1,38 +1,9 @@
 #!/usr/bin/env python3
-"""
-SeedVR2 W4A8 deterministic trajectory-divergence comparator (FP16 vs W4A8 asym_w4a8_int8)
-========================================================================================
-SeedVR2 版の決定論的・多シード軌跡比較ベンチマーク(W4A8 asym_w4a8_int8 専用)。
+"""Deterministic multi-seed trajectory comparison benchmark for SeedVR2 W4A8.
 
-``seedvr2_int8_traj_compare.py`` をベースに、W4A8 (asym_w4a8_int8 / AsymW4A8Int8Layout)
-向けに移植したもの。既存の画像比較ベンチの「画像を入力 → 加工画像(超解像結果)を
-MSE / SSIM / diff PNG で比較する」ロジックおよび per-step latent 軌跡比較を
-そのまま維持し、W4A8 のレイヤーマーカー検証とネイティブ GEMM 要約に対応。
-
-※ ConvRot INT8, NVFP4, W4A8 はそれぞれ量子化方式・レイアウト・カーネルが異なるため、
-   スクリプトを分離している。本スクリプトは W4A8 (asym_w4a8_int8) 専用。
-
-取り入れた機能:
---------------------------------------------------------
-1. per-step latent 軌跡比較(EulerSampler にフックし、毎ステップの
-   noisy latent x とモデル予測 x0 の cosine / MSE を FP16 vs W4A8 で比較)
-2. 多シード対応(--seeds "42,1337,7")。同一シード = 同一ノイズ。
-3. 分岐(bifurcation)検出:単一ステップでの cosine 急落 = 別画像への
-   軌道ジャンプ(単なる劣化ではない)を判定。
-4. 最終判定 same-image / drifted / bifurcated。
-5. GEMM モード要約(W4A8 ネイティブ asym_w4a8_int8 パスの報告)。
-6. 決定論的比較のための cuDNN deterministic 固定。
-
-量化チェックポイントは SeedVR2 W4A8 (asym_w4a8_int8) 専用。
-comfy_quant マーカーをスキャンして W4A8 レイヤー数(7B では 288 層)、
-group_size、convrot_groupsize を報告する。
-
-Usage:
-    python benchmark/seedvr2_w4a8_traj_compare.py ^
-        --fp16  seedvr2_7b_fp16.safetensors ^
-        --w4a8  seedvr2_7b_w4a8.safetensors ^
-        --vae   ema_vae_fp16.safetensors ^
-        [--image input.png] [--seeds "42,1337,7"] [--steps 50] [--cfg 7.5]
+Compares FP16 and W4A8 (asym_w4a8_int8) per-step latent trajectories (cosine / MSE),
+supports multiple seeds, detects bifurcation, reports native GEMM mode, and fixes cuDNN
+determinism. W4A8 checkpoints only; INT8 and NVFP4 are separate scripts.
 """
 from __future__ import annotations
 
