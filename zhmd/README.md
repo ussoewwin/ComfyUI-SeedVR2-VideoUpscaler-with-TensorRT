@@ -13,7 +13,7 @@
 
 本仓库是官方仓库（[https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler)）的 Fork，基于 Apache 2.0 许可证创建。独立实现了 ConvRot INT8、ConvRot W4A8 与 NVFP4 量化模型支持，以及显存（VRAM）节省功能。
 
-[![SeedVR2 v2.5 Deep Dive Tutorial](https://img.youtube.com/vi/MBtWYXq_r60/maxresdefault.jpg)](https://youtu.be/MBtWYXq_r60)
+![SeedVR2 标志](../docs/logo.png)
 
 ## 工作流与节点示例
 
