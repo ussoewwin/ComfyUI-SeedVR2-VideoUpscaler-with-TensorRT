@@ -39,7 +39,7 @@ Requirements:
 Model Support:
     • 3B models: seedvr2_3b_convrot_int8.safetensors, _nvfp4/_convrot_w4a8 variants
     • 7B models: seedvr2_7b_convrot_int8.safetensors, _nvfp4/_convrot_w4a8 variants
-    • VAE: add a supported 16-channel VAE to the VAE folder
+    • VAE: ema_vae_fp16.safetensors (shared across all models)
     • Auto-downloads from HuggingFace on first run with SHA256 validation
 """
 

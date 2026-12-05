@@ -741,7 +741,7 @@ def _acquire_runner(
             - vae_id: VAE node ID for cache lookup
             - reusing_runner: Flag to be updated if template is reused
         dit_model: DiT model filename (e.g., "seedvr2_3b_convrot_int8.safetensors")
-        vae_model: VAE model filename
+        vae_model: VAE model filename for validation (e.g., "ema_vae_fp16.safetensors")
         base_cache_dir: Base directory for model files
         debug: Debug instance for logging
         
@@ -854,7 +854,7 @@ def configure_runner(
     
     Args:
         dit_model: DiT model filename (e.g., "seedvr2_3b_convrot_int8.safetensors")
-        vae_model: VAE model filename
+        vae_model: VAE model filename (e.g., "ema_vae_fp16.safetensors")
         base_cache_dir: Base directory containing model files
         debug: Debug instance for logging (required)
         ctx: Generation context from setup_generation_context
@@ -1184,7 +1184,7 @@ def _setup_vae_model(
         cache_context: Cache context dict with keys:
             - cached_vae: Cached VAE model instance (or None)
             - vae_id: Node ID for cache operations
-        vae_model: VAE model filename
+        vae_model: VAE model filename (e.g., "ema_vae_fp16.safetensors")
         base_cache_dir: Base directory containing model files
         debug: Debug instance for logging
         

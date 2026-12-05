@@ -87,7 +87,7 @@ class SeedVR2BuildTensorRTVAE(io.ComfyNode):
                 io.Combo.Input("model",
                     options=vae_models,
                     default=DEFAULT_VAE,
-                    tooltip="VAE model file (safetensors)."
+                    tooltip="VAE model file (fp16 safetensors)."
                 ),
                 io.Int.Input("frames",
                     default=89,

@@ -68,7 +68,7 @@ Built engines land in `tensorrt_backend/artifacts/` and automatically populate t
 
 #### Node Parameters & Settings
 
-- **`model`**: Source PyTorch VAE model checkpoint (FP16 and FP8 VAE checkpoints are no longer supported).
+- **`model`**: Source PyTorch VAE model checkpoint (e.g. `ema_vae_fp16.safetensors`).
 - **`frames`**: Target frame count for the engine. Automatically normalized to the required **4n+1** sequence format (e.g. `5`, `21`, `29`, `61`, `89`, `101`, `185`, `205`).
 - **`tile_size`**: Spatial tile size (`256` or `512`):
   - **`256`**: Smaller spatial patches; lower compilation and runtime VRAM. Recommended for long frame sequences (60f–185f+) on 16GB–24GB VRAM GPUs.

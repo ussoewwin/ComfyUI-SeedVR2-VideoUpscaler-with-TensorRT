@@ -52,6 +52,7 @@ MODEL_REGISTRY = {
     "seedvr2_7b_sharp_convrot_w4a8.safetensors": ModelInfo(repo="ussoewwin/SeedVR2-ConvRot-INT8-and-w4a8", size="7B", precision="asym_w4a8_int8", variant="sharp"),
     
     # VAE models
+    "ema_vae_fp16.safetensors": ModelInfo(category="vae", precision="fp16", sha256="20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1"),
 }
 
 # Aliases for backward compatibility or alternate naming
@@ -72,7 +73,7 @@ def get_model_info(model_name: str) -> Optional[ModelInfo]:
 
 # Configuration constants
 DEFAULT_DIT = "seedvr2_7b_convrot_int8.safetensors"
-DEFAULT_VAE = ""
+DEFAULT_VAE = "ema_vae_fp16.safetensors"
 
 def get_default_models(category: str) -> List[str]:
     """Get list of default models"""
@@ -140,13 +141,6 @@ def get_available_dit_models() -> List[str]:
     return model_list
 
 def get_available_vae_models() -> List[str]:
-    """VAE options: registered VAEs plus non-FP16/FP8 files in the ComfyUI VAE folder."""
-    model_list = [n for n in get_default_models("vae") if not _is_unsupported_precision(n)]
-    try:
-        import folder_paths
-        for name in folder_paths.get_filename_list("vae"):
-            if name not in model_list and not _is_unsupported_precision(name):
-                model_list.append(name)
-    except Exception:
-        pass
+    """Get all available VAE models from the registry"""
+    model_list = get_default_models("vae")
     return model_list
