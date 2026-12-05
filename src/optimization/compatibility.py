@@ -1,6 +1,6 @@
 """
 Compatibility module for SeedVR2
-Contains FP8/FP16 compatibility layers and wrappers for different model architectures
+Contains dtype compatibility layers and wrappers for different model architectures
 
 Extracted from: seedvr2.py (lines 1045-1630)
 """
@@ -612,18 +612,6 @@ except ImportError:
     TRITON_AVAILABLE = False
 
 
-# 3. GGUF - Required for quantized model loading
-try:
-    import gguf
-    from gguf import GGMLQuantizationType
-    GGUF_AVAILABLE = True
-except ImportError:
-    GGUF_AVAILABLE = False
-    gguf = None
-    GGMLQuantizationType = None
-
-
-
 @torch._dynamo.disable
 def call_sparge_attn_varlen(q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k, sparge_topk: float = 0.5, **kwargs):
     """
@@ -727,35 +715,7 @@ def _dump_sparge_profile():
     _sparge_prof_results.clear()
     _sparge_prof_shapes.clear()
 
-def validate_gguf_availability(operation: str = "load GGUF model", debug=None) -> None:
-    """
-    Validate GGUF availability and raise error if not installed.
-    
-    Args:
-        operation: Description of the operation requiring GGUF
-        debug: Optional debug instance for logging
-        
-    Raises:
-        RuntimeError: If GGUF is not available
-    """
-    if not GGUF_AVAILABLE:
-        error_msg = (
-            f"Cannot {operation}: GGUF library is not installed.\n"
-            f"\n"
-            f"GGUF provides quantized model support for memory-efficient loading.\n"
-            f"\n"
-            f"To fix this issue:\n"
-            f"  1. Install GGUF: pip install gguf\n"
-            f"  2. OR use a non-quantized model format (.safetensors)\n"
-            f"\n"
-            f"For more info: https://github.com/ggerganov/ggml"
-        )
-        if debug:
-            debug.log(error_msg, level="ERROR", category="setup", force=True)
-        raise RuntimeError(f"GGUF library required to {operation}")
-
-
-# 4. NVIDIA Conv3d Memory Bug - Workaround for PyTorch >= 2.9 + cuDNN >= 91002
+# 3. NVIDIA Conv3d Memory Bug - Workaround for PyTorch >= 2.9 + cuDNN >= 91002
 def _check_conv3d_memory_bug():
     """
     Check if Conv3d memory bug workaround needed.
@@ -858,7 +818,7 @@ def _probe_bfloat16_support() -> bool:
         raise
 
 BFLOAT16_SUPPORTED = _probe_bfloat16_support()
-COMPUTE_DTYPE = torch.bfloat16 if BFLOAT16_SUPPORTED else torch.float16
+COMPUTE_DTYPE = torch.bfloat16
 
 
 def call_rope_with_stability(method, *args, **kwargs):
@@ -866,7 +826,7 @@ def call_rope_with_stability(method, *args, **kwargs):
     Call RoPE method with stability fixes:
     1. Clear cache if available
     2. Disable autocast to prevent numerical issues (CUDA only)
-    This prevents artifacts in FP8/mixed precision models.
+    This prevents artifacts in mixed precision models.
     """
     if hasattr(method, 'cache_clear'):
         method.cache_clear()
@@ -885,11 +845,8 @@ class CompatibleDiT(torch.nn.Module):
     Wrapper for DiT models with automatic compatibility management + advanced optimizations
     
     Precision Handling:
-    - FP8: Keeps native FP8 parameters (memory efficient), converts inputs/outputs to compute_dtype for arithmetic
-    - FP16/BFloat16/Float32: Uses native precision throughout
-    - GGUF: On-the-fly dequantization to compute_dtype
+    - BFloat16/Float32: Uses native precision throughout
     - MPS: Forces all parameters to compute_dtype (unified memory requires dtype consistency)
-    - RoPE: Converted from FP8 to compute_dtype for numerical consistency
     
     Optimizations:
     - RoPE Stabilization: Error handling for numerical stability in mixed precision
@@ -902,21 +859,9 @@ class CompatibleDiT(torch.nn.Module):
         self.debug = debug
         self.compute_dtype = compute_dtype
         self.model_dtype = self._detect_model_dtype()
-        self.is_fp8_model = self.model_dtype in (torch.float8_e4m3fn, torch.float8_e5m2)
-        self.is_fp16_model = self.model_dtype == torch.float16
 
-        # Only convert if not already done (e.g., when reusing cached weights)
-        if not skip_conversion and self.is_fp8_model:
-            # FP8 models need RoPE frequency conversion to compute dtype
-            model_variant = self._get_model_variant()
-            self.debug.log(f"Detected NaDiT {model_variant} FP8 - Converting RoPE freqs for FP8 compatibility", 
-                        category="precision")
-            self.debug.start_timer("_convert_rope_freqs")
-            self._convert_rope_freqs(target_dtype=self.compute_dtype)
-            self.debug.end_timer("_convert_rope_freqs", "RoPE freqs conversion")
-        
         # MPS requires unified dtype for all parameters/buffers (no autocast fallback)
-        # Apply to ALL model types (FP8, FP16, GGUF) when dtype differs from compute_dtype
+        # Apply whenever dtype differs from compute_dtype
         if not skip_conversion and hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
             if self.model_dtype != self.compute_dtype:
                 self.debug.log(f"Converting NaDiT parameters/buffers to {self.compute_dtype} for MPS backend", category="setup", force=True)
@@ -937,35 +882,6 @@ class CompatibleDiT(torch.nn.Module):
         except:
             return torch.bfloat16
     
-    def _get_model_variant(self) -> str:
-        """Detect model variant from module path"""
-        model_module = str(self.dit_model.__class__.__module__).lower()
-        if 'dit_7b' in model_module:
-            return "7B"
-        elif 'dit_3b' in model_module:
-            return "3B"
-        else:
-            return "Unknown"
-        
-    def _convert_rope_freqs(self, target_dtype: torch.dtype = torch.bfloat16) -> None:
-        """
-        Convert RoPE frequency buffers from FP8 to target dtype for compatibility.
-        
-        Args:
-            target_dtype: Target dtype for RoPE freqs (default: bfloat16 for stability)
-        """
-        converted = 0
-        for module in self.dit_model.modules():
-            if 'RotaryEmbedding' in type(module).__name__:
-                if hasattr(module, 'rope') and hasattr(module.rope, 'freqs'):
-                    if module.rope.freqs.dtype in (torch.float8_e4m3fn, torch.float8_e5m2):
-                        if module.rope.freqs.device.type == "mps":
-                            module.rope.freqs.data = module.rope.freqs.to("cpu").to(target_dtype).to("mps")
-                        else:
-                            module.rope.freqs.data = module.rope.freqs.to(target_dtype)
-                        converted += 1
-        self.debug.log(f"Converted {converted} RoPE frequency buffers from FP8 to {target_dtype} for compatibility", category="success")
-                        
     def _force_nadit_precision(self, target_dtype: torch.dtype = torch.bfloat16) -> None:
         """
         Force ALL NaDiT parameters to target dtype to avoid promotion errors (MPS requirement).
@@ -990,11 +906,7 @@ class CompatibleDiT(torch.nn.Module):
                     param.data = param.data.to(target_dtype)
                 converted_count += 1
                 
-        # Also convert buffers (skip GGUF quantized buffers - they have tensor_type attribute)
         for name, buffer in self.dit_model.named_buffers():
-            # Skip GGUF quantized buffers - these must stay in packed format for on-the-fly dequantization
-            if hasattr(buffer, 'tensor_type'):
-                continue
             if buffer.dtype != target_dtype:
                 if buffer.device.type == "mps":
                     temp_cpu = buffer.data.to("cpu")
@@ -1009,7 +921,6 @@ class CompatibleDiT(torch.nn.Module):
         
         # Update detected dtype
         self.model_dtype = target_dtype
-        self.is_fp8_model = (target_dtype in (torch.float8_e4m3fn, torch.float8_e5m2))
 
     def _stabilize_rope_computations(self):
         """
@@ -1021,7 +932,7 @@ class CompatibleDiT(torch.nn.Module):
         intervene by clearing the cache and retrying the computation through
         call_rope_with_stability.
         
-        This prevents artifacts in FP8, mixed precision, and edge cases while
+        This prevents artifacts in mixed precision and edge cases while
         maintaining optimal performance for normal operations.
         """
         if not hasattr(self.dit_model, 'blocks'):
@@ -1060,55 +971,26 @@ class CompatibleDiT(torch.nn.Module):
         Forward pass with minimal dtype conversion overhead
         
         Conversion strategy:
-            - FP16/BFloat16/Float32 models: Use native precision (no conversion needed)
-            - FP8 models: Convert FP8 tensors to compute_dtype for arithmetic operations
-            (FP8 parameters stay in FP8 for memory efficiency, only converted for computation)
+            - The model runs in its native precision (no conversion applied)
         """
-        
-        # Only convert if we have an FP8 model for arithmetic operations 
-        if self.is_fp8_model:
-            fp8_dtypes = (torch.float8_e4m3fn, torch.float8_e5m2)
-            target_dtype = self.compute_dtype
-            
-            # Convert args
-            converted_args = []
-            for arg in args:
-                if isinstance(arg, torch.Tensor) and arg.dtype in fp8_dtypes:
-                    converted_args.append(arg.to(target_dtype))
-                else:
-                    converted_args.append(arg)
-            
-            # Convert kwargs
-            converted_kwargs = {}
-            for key, value in kwargs.items():
-                if isinstance(value, torch.Tensor) and value.dtype in fp8_dtypes:
-                    converted_kwargs[key] = value.to(target_dtype)
-                else:
-                    converted_kwargs[key] = value
-            
-            args = tuple(converted_args)
-            kwargs = converted_kwargs
         
         # Execute forward pass
         try:
             return self.dit_model(*args, **kwargs)
         except Exception as e:
             self.debug.log(f"Forward pass error: {e}", level="ERROR", category="generation", force=True)
-            if self.is_fp8_model:
-                self.debug.log(f"FP8 model - converted FP8 tensors to {self.compute_dtype}", category="info", force=True)
-            else:
-                self.debug.log(f"{self.model_dtype} model - no conversion applied", category="info", force=True)
+            self.debug.log(f"{self.model_dtype} model - no conversion applied", category="info", force=True)
             raise
     
     def __getattr__(self, name):
         """Redirect all other attributes to original model"""
-        if name in ['dit_model', 'model_dtype', 'is_fp8_model', 'is_fp16_model']:
+        if name in ['dit_model', 'model_dtype']:
             return super().__getattr__(name)
         return getattr(self.dit_model, name)
     
     def __setattr__(self, name, value):
         """Redirect assignments to original model except for our attributes"""
-        if name in ['dit_model', 'model_dtype', 'is_fp8_model', 'is_fp16_model']:
+        if name in ['dit_model', 'model_dtype']:
             super().__setattr__(name, value)
         else:
             if hasattr(self, 'dit_model'):

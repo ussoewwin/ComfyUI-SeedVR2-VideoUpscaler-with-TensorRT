@@ -42,7 +42,7 @@
 
 #### 节点参数与设置详解
 
-- **`model`**：原始 PyTorch VAE 模型权重（例如 `ema_vae_fp16.safetensors`）。
+- **`model`**：原始 PyTorch VAE 模型权重（不再支持 FP16 / FP8 VAE 检查点）。
 - **`frames`**：引擎目标帧长。自动规范化为所需的 **4n+1** 格式（例如 `5`、`21`、`29`、`61`、`89`、`101`、`185`、`205` 等）。
 - **`tile_size`**：空间分块尺寸（`256` 或 `512`）：
   - **`256`**：空间分块较小；编译与运行时显存占用更低。适合在 16GB–24GB 显存显卡上构建长帧序列（60f–185f+）引擎。
@@ -68,11 +68,11 @@
 
 ![SeedVR2 (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
 
-**`SeedVR2 (Down)Load DiT Model`** 节点是标准 DiT 加载器。它将 DiT 检查点（FP16 或 ConvRot INT8 / NVFP4 量化）加载到计算设备上，并可通过 BlockSwap（`blocks_to_swap` / `swap_io_components`）把部分模型转移到卸载设备，适合低显存系统。其输出类型（`SEEDVR2_DIT`）与 DisTorch2 加载器完全一致，可同样连接到 **`SeedVR2 Video Upscaler`** 节点。
+**`SeedVR2 (Down)Load DiT Model`** 节点是标准 DiT 加载器。它将 DiT 检查点（ConvRot INT8 / NVFP4 量化）加载到计算设备上，并可通过 BlockSwap（`blocks_to_swap` / `swap_io_components`）把部分模型转移到卸载设备，适合低显存系统。其输出类型（`SEEDVR2_DIT`）与 DisTorch2 加载器完全一致，可同样连接到 **`SeedVR2 Video Upscaler`** 节点。
 
 #### 节点参数与设置
 
-- **`model`**：DiT 检查点（如 `seedvr2_7b_convrot_int8.safetensors`）。支持量化（INT8 / NVFP4 / W4A8）与 FP16 检查点。
+- **`model`**：DiT 检查点（如 `seedvr2_7b_convrot_int8.safetensors`）。支持 ConvRot INT8 / NVFP4 / W4A8 量化包。
   - *W4A8 支持说明：* W4A8 检查点（`seedvr2_7b_convrot_w4a8.safetensors`、`seedvr2_7b_sharp_convrot_w4a8.safetensors`）仅在本传统加载器上能以低显存（Low VRAM）模式运行。W4A8 模型仅在此标准 / 传统加载器节点上保证正常运行。
 - **`device`**：DiT 推理的计算设备。
 - **`blocks_to_swap`**：推理时在设备之间交换的 transformer 块数量（0 = 禁用）。需要设置 `offload_device` 且与 `device` 不同。
@@ -92,7 +92,7 @@
 
 #### 节点参数与设置
 
-- **`model`**：DiT 检查点（如 `seedvr2_7b_convrot_int8.safetensors`）。支持量化（INT8 / NVFP4 / W4A8）与 FP16 检查点。
+- **`model`**：DiT 检查点（如 `seedvr2_7b_convrot_int8.safetensors`）。支持 ConvRot INT8 / NVFP4 / W4A8 量化包。
   - *W4A8 注意事项：* DisTorch2 的 packed-size 计算已计入 W4A8 的配套 scale 张量。W4A8 在 DisTorch2 下仍可能增加显存开销；运行 W4A8 检查点时，标准 / 传统加载器（**`SeedVR2 (Down)Load DiT Model`**）仍是推荐路径。
 - **`device`**：DiT 推理的计算设备。
 - **`attention_mode`**：注意力后端（与标准加载器相同）。

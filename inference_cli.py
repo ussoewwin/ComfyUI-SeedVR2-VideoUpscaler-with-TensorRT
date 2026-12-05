@@ -37,9 +37,9 @@ Requirements:
     • OpenCV, NumPy for video I/O
 
 Model Support:
-    • 3B models: seedvr2_ema_3b_fp16.safetensors (default), _fp8_e4m3fn/GGUF variants
-    • 7B models: seedvr2_ema_7b_fp16.safetensors, _fp8_e4m3fn/GGUF variants
-    • VAE: ema_vae_fp16.safetensors (shared across all models)
+    • 3B models: seedvr2_3b_convrot_int8.safetensors, _nvfp4/_convrot_w4a8 variants
+    • 7B models: seedvr2_7b_convrot_int8.safetensors, _nvfp4/_convrot_w4a8 variants
+    • VAE: add a supported 16-channel VAE to the VAE folder
     • Auto-downloads from HuggingFace on first run with SHA256 validation
 """
 
@@ -1376,7 +1376,7 @@ Examples:
     python {invocation} video.mp4 --cuda_device 0,1 --resolution 1080 --batch_size 81 --uniform_batch_size --temporal_overlap 3 --prepend_frames 4 
 
   Memory-optimized for low VRAM (8GB):
-    python {invocation} image.png --dit_model seedvr2_ema_3b-Q8_0.gguf --blocks_to_swap 32 --swap_io_components --dit_offload_device cpu --vae_offload_device cpu
+    python {invocation} image.png --dit_model seedvr2_3b_convrot_int8.safetensors --blocks_to_swap 32 --swap_io_components --dit_offload_device cpu --vae_offload_device cpu
     
   High resolution with VAE tiling:
     python {invocation} video.mp4 --resolution 1440 --batch_size 31 --uniform_batch_size --temporal_overlap 3 --vae_encode_tiled --vae_decode_tiled
@@ -1412,7 +1412,7 @@ Examples:
     model_group = parser.add_argument_group('Model selection')
     model_group.add_argument("--dit_model", type=str, default=DEFAULT_DIT,
                         choices=get_available_dit_models(),
-                        help="DiT model to use. Options: 3B (fp16/fp8/GGUF) or 7B (fp16/fp8/GGUF). Default: 3B FP8")
+                        help="DiT model to use (INT8 / NVFP4 / W4A8 packs). Default: the registry default")
     
     # Processing Parameters
     process_group = parser.add_argument_group('Processing parameters')

@@ -2,17 +2,15 @@
 Model Weight Loading for SeedVR2
 
 This module handles all weight loading operations for DiT and VAE models:
-- Loading state dictionaries from multiple formats (SafeTensors, PyTorch, GGUF)
+- Loading state dictionaries from SafeTensors and PyTorch files
 - Materializing models from meta device to target device
 - Applying weights with dtype conversion
-- GGUF quantized model support with dequantization
 - Meta buffer initialization for non-persistent buffers
 
 Key Features:
-- Multi-format support: .safetensors, .pth, .gguf files
+- Support for .safetensors and .pth files
 - Memory-efficient loading with meta device initialization
-- Native FP8 weight handling with optimal performance
-- GGUF quantization support (Q4_K_M, Q8_0, etc.)
+- Native quantized (INT8 / NVFP4 / W4A8) weight handling with optimal performance
 - Automatic dtype conversion for compatibility
 - Meta buffer initialization post-materialization
 
@@ -21,19 +19,10 @@ Main Functions:
 - materialize_model: Move model from meta device and load weights
 - prepare_model_structure: Create model structure on meta device
 
-GGUF Support:
-- apply_gguf_parameters: Apply GGUF weights to model (handles meta and materialized)
-- _load_gguf_state: Load GGUF quantized weights from file
-- _load_gguf_weights: Apply GGUF weights to model with validation
-- _validate_gguf_architecture: Validate GGUF model architecture
-- _create_dequantize_method: Create dequantization callable
-- _create_gguf_parameter: Create parameter preserving quantization info
+Quantized Packs:
 - _set_parameter_on_meta_model: Set parameter on meta device model
 - _set_parameter_on_materialized_model: Set parameter on materialized model
 - _navigate_to_parameter: Navigate to module containing parameter
-- _get_tensor_shape: Get logical shape of tensor (handling GGUF)
-- _is_quantized_tensor: Check if tensor is GGUF quantized
-- _report_parameter_mismatches: Report parameter mismatches
 
 Meta Buffer Initialization:
 - initialize_meta_buffers: Initialize meta buffers with timing wrapper
@@ -51,7 +40,7 @@ This module is used by model_configuration for weight loading during materializa
 import os
 import torch
 from omegaconf import OmegaConf
-from typing import Dict, Any, Optional, Tuple, Union, Callable
+from typing import Dict, Any, Optional
 
 # Import SafeTensors with fallback
 try:
@@ -77,12 +66,6 @@ from ..optimization.w4a8_native_ops import (
     get_w4a8_mixed_precision_ops,
     prepare_w4a8_state_dict_for_comfy_ops,
 )
-from ..optimization.compatibility import (
-    GGUF_AVAILABLE,
-    GGMLQuantizationType,
-    validate_gguf_availability
-)
-
 
 def _dit_comfy_quant_ops(checkpoint_path: Optional[str], compute_dtype: torch.dtype):
     """
@@ -92,7 +75,7 @@ def _dit_comfy_quant_ops(checkpoint_path: Optional[str], compute_dtype: torch.dt
     mixed_precision Linear must exist before load_state_dict so
     _load_quantized_module keeps QuantizedTensor (VRAM savings).
     """
-    if not checkpoint_path or str(checkpoint_path).endswith(".gguf"):
+    if not checkpoint_path:
         return None
     if checkpoint_is_w4a8(checkpoint_path):
         return get_w4a8_mixed_precision_ops(compute_dtype)
@@ -104,7 +87,7 @@ def _dit_comfy_quant_ops(checkpoint_path: Optional[str], compute_dtype: torch.dt
 
 
 def _dit_needs_comfy_quant_prep(checkpoint_path: Optional[str]) -> bool:
-    if not checkpoint_path or str(checkpoint_path).endswith(".gguf"):
+    if not checkpoint_path:
         return False
     return (
         checkpoint_is_w4a8(checkpoint_path)
@@ -112,14 +95,7 @@ def _dit_needs_comfy_quant_prep(checkpoint_path: Optional[str]) -> bool:
         or checkpoint_is_hswq_int8(checkpoint_path)
     )
 
-# GGUF-specific imports (only when available)
-if GGUF_AVAILABLE:
-    import gguf
-    import traceback
-    from ..optimization.gguf_dequant import dequantize_tensor
-    from ..optimization.gguf_ops import replace_linear_with_quantized
-
-from ..utils.constants import get_script_directory, suppress_tensor_warnings
+from ..utils.constants import get_script_directory
 
 # Get script directory for config paths
 script_directory = get_script_directory()
@@ -130,8 +106,7 @@ def load_quantized_state_dict(checkpoint_path: str, device: torch.device = torch
     """
     Load model state dict from checkpoint with support for multiple formats.
     
-    Handles .safetensors, .gguf, and .pth files. GGUF models support quantization
-    for memory-efficient loading. Validates required libraries are installed.
+    Handles .safetensors and .pth files.
     
     Args:
         checkpoint_path: Path to checkpoint file
@@ -182,14 +157,6 @@ def load_quantized_state_dict(checkpoint_path: str, device: torch.device = torch
                 # Re-raise if it's a different error (file corruption, etc.)
                 raise
 
-    elif checkpoint_path.endswith('.gguf'):
-        validate_gguf_availability(f"load {os.path.basename(checkpoint_path)}", debug)
-        state = _load_gguf_state(
-                    checkpoint_path=checkpoint_path, 
-                    device=device, 
-                    debug=debug, 
-                    handle_prefix="model.diffusion_model."
-                )
     elif checkpoint_path.endswith('.pth'):
         state = torch.load(checkpoint_path, map_location=device_str, mmap=True, weights_only=True)
     else:
@@ -198,264 +165,16 @@ def load_quantized_state_dict(checkpoint_path: str, device: torch.device = torch
     return state
 
 
-def _load_gguf_state(checkpoint_path: str, device: torch.device, debug: Optional['Debug'] = None,
-                    handle_prefix: str = "model.diffusion_model.") -> Dict[str, torch.Tensor]:
-    """
-    Load GGUF state dict
-    
-    Args:
-        checkpoint_path: Path to GGUF file
-        device: Target device (torch.device object)
-        debug: Debug instance
-        handle_prefix: Prefix to strip from tensor names
-        
-    Returns:
-        State dictionary with loaded tensors
-    """
-    reader = gguf.GGUFReader(checkpoint_path)
-
-    # Filter and strip prefix
-    has_prefix = False
-    if handle_prefix is not None:
-        prefix_len = len(handle_prefix)
-        tensor_names = set(tensor.name for tensor in reader.tensors)
-        has_prefix = any(s.startswith(handle_prefix) for s in tensor_names)
-        
-    tensors = []
-    for tensor in reader.tensors:
-        sd_key = tensor_name = tensor.name
-        if has_prefix:
-            if not tensor_name.startswith(handle_prefix):
-                continue
-            sd_key = tensor_name[prefix_len:]
-        tensors.append((sd_key, tensor))
-
-    state_dict = {}
-    total_tensors = len(reader.tensors)
-    
-    device_str = str(device)
-    debug.log(f"Loading {total_tensors} tensors to {str(device_str)}...", category="dit")
-    
-    # Suppress expected warnings: GGUF tensors are read-only numpy arrays that trigger warnings when converted
-    suppress_tensor_warnings()
-    
-    for i, (sd_key, tensor) in enumerate(tensors):
-        tensor_name = tensor.name
-        
-        # Create tensor directly on target device to avoid CPU->GPU copy overhead
-        # For meta-initialized models, this directly materializes to the target device
-        torch_tensor = torch.from_numpy(tensor.data).to(device, non_blocking=False)
-            
-        # Get original shape from metadata or infer from tensor shape
-        shape = _get_tensor_logical_shape(reader, tensor_name)
-        if shape is None:
-            shape = torch.Size(tuple(int(v) for v in reversed(tensor.shape)))
-            
-        # Handle tensors based on quantization type
-        if tensor.tensor_type in {gguf.GGMLQuantizationType.F32, gguf.GGMLQuantizationType.F16}:
-            # For unquantized tensors, just reshape
-            torch_tensor = torch_tensor.view(*shape)
-        else:
-            # For quantized tensors, keep them quantized but track original shape
-            torch_tensor = GGUFTensor(torch_tensor, tensor_type=tensor.tensor_type, tensor_shape=shape, debug=debug)
-            
-        state_dict[sd_key] = torch_tensor
-        
-        # Progress reporting
-        if (i + 1) % 100 == 0:
-            debug.log(f"Loaded {i+1}/{total_tensors} tensors...", category="dit", indent_level=1)
-
-    debug.log(f"Successfully loaded {len(state_dict)} tensors to {device_str}", category="success")
-
-    return state_dict
-
-
-def _get_tensor_logical_shape(reader: 'gguf.GGUFReader', tensor_name: str) -> Optional[torch.Size]:
-    """
-    Extract the logical (unquantized) shape from GGUF metadata
-    """
-    field_key = f"comfy.gguf.orig_shape.{tensor_name}"
-    field = reader.get_field(field_key)
-    if field is None:
-        return None
-    # Has original shape metadata, so we try to decode it.
-    if len(field.types) != 2 or field.types[0] != gguf.GGUFValueType.ARRAY or field.types[1] != gguf.GGUFValueType.INT32:
-        raise TypeError(f"Bad original shape metadata for {field_key}: Expected ARRAY of INT32, got {field.types}")
-    return torch.Size(tuple(int(field.parts[part_idx][0]) for part_idx in field.data))
-
-
-class GGUFTensor(torch.Tensor):
-    """
-    Tensor wrapper for GGUF quantized tensors that preserves quantization info
-    """
-    def __init__(self, *args, tensor_type, tensor_shape, **kwargs):
-        super().__init__()
-        self.tensor_type = tensor_type
-        self.tensor_shape = tensor_shape
-        
-    def __new__(cls, *args, tensor_type, tensor_shape, debug, **kwargs):
-        # Create tensor with requires_grad=False to avoid gradient issues
-        tensor = super().__new__(cls, *args, **kwargs)
-        tensor.requires_grad_(False)
-        tensor.tensor_type = tensor_type
-        tensor.tensor_shape = tensor_shape
-        tensor.debug = debug
-        return tensor
-    
-    def to(self, *args, **kwargs):
-        new = super().to(*args, **kwargs)
-        new.tensor_type = getattr(self, "tensor_type", None)
-        new.tensor_shape = getattr(self, "tensor_shape", self.tensor_shape if hasattr(self, "tensor_shape") else new.shape)
-        new.debug = getattr(self, "debug", None)
-        new.requires_grad_(False)  # Ensure no gradients
-        return new
-    
-    @property
-    def shape(self):
-        # Always return the logical tensor shape, not the quantized data shape
-        if hasattr(self, "tensor_shape"):
-            return self.tensor_shape
-        else:
-            # Fallback to actual data shape if tensor_shape is not available
-            return self.size()
-        
-    def size(self, *args):
-        # Override size() to also return logical shape
-        if hasattr(self, "tensor_shape") and len(args) == 0:
-            return self.tensor_shape
-        elif hasattr(self, "tensor_shape") and len(args) == 1:
-            return self.tensor_shape[args[0]]
-        else:
-            return super().size(*args)
-        
-    def dequantize(self, device=None, dtype=torch.float16, dequant_dtype=None):
-        """Dequantize this tensor to its original shape"""
-        if device is None:
-            device = self.device
-            
-        # Suppress expected warning when converting from GGUFTensor subclass to regular tensor
-        suppress_tensor_warnings()
-
-        # Check if already unquantized
-        if self.tensor_type in {gguf.GGMLQuantizationType.F32, gguf.GGMLQuantizationType.F16}:
-            # Return regular tensor, not GGUFTensor
-            result = self.to(device, dtype)
-            if isinstance(result, GGUFTensor):
-                # Convert to regular tensor to avoid __torch_function__ calls
-                result = torch.tensor(result, dtype=dtype, device=device, requires_grad=False)
-            return result
-        
-        # Try fast dequantization with crash protection
-        try:
-            result = dequantize_tensor(self, dtype, dequant_dtype)
-            final_result = result.to(device)
-            
-            # Ensure we return a regular tensor, not GGUFTensor
-            if isinstance(final_result, GGUFTensor):
-                final_result = torch.tensor(final_result.data, dtype=dtype, device=device, requires_grad=False)
-                
-            return final_result
-        except Exception as e:
-            self.debug.log(f"Fast dequantization failed: {e}", level="WARNING", category="dit", force=True)
-            self.debug.log(f"Falling back to numpy dequantization", level="WARNING", category="dit", force=True)
-            
-        # Fallback to numpy (slower but reliable)
-        try:
-            numpy_data = self.cpu().numpy()
-            dequantized = gguf.quants.dequantize(numpy_data, self.tensor_type)
-            result = torch.from_numpy(dequantized).to(device, dtype)
-            result.requires_grad_(False)
-            final_result = result.reshape(self.tensor_shape)
-            # from_numpy already returns a regular tensor, no conversion needed
-            return final_result
-        except Exception as e:
-            self.debug.log(f"Numpy fallback also failed: {e}", level="WARNING", category="dit", force=True)
-            self.debug.log(f"Tensor type: {self.tensor_type}", level="WARNING", category="dit", force=True, indent_level=1)
-            self.debug.log(f"Shape: {self.shape}", level="WARNING", category="dit", force=True, indent_level=1)
-            self.debug.log(f"Target shape: {self.tensor_shape}", level="WARNING", category="dit", force=True, indent_level=1)
-            traceback.print_exc()
-            
-            # Return regular tensor as last resort
-            result = self.to(device, dtype)
-            if isinstance(result, GGUFTensor):
-                result = torch.tensor(result.data, dtype=dtype, device=device, requires_grad=False)
-            return result
-        
-    @classmethod
-    def __torch_function__(cls, func, types, args=(), kwargs=None):
-        """Override torch function calls to automatically dequantize"""
-        if kwargs is None:
-            kwargs = {}
-        
-        # Find the GGUFTensor instance(s) in args
-        gguf_tensors = [arg for arg in args if isinstance(arg, cls)]
-        if not gguf_tensors:
-            return super().__torch_function__(func, types, args, kwargs)
-        
-        # Use the first GGUFTensor instance for attribute access
-        self = gguf_tensors[0]
-        
-        # Check if the tensor is fully constructed and still quantized
-        tensor_type = getattr(self, 'tensor_type', None)
-        if tensor_type is None:
-            # Tensor is either being constructed or already dequantized
-            return super().__torch_function__(func, types, args, kwargs)
-        
-        # Check if tensor is already unquantized (F32/F16)
-        if tensor_type in {gguf.GGMLQuantizationType.F32, gguf.GGMLQuantizationType.F16}:
-            return super().__torch_function__(func, types, args, kwargs)
-        
-        # Check if debug exists before using it
-        debug = getattr(self, 'debug', None)
-        
-        # Handle linear operations specially
-        if func == torch.nn.functional.linear:
-            if len(args) >= 2 and isinstance(args[1], cls):  # weight is the second argument
-                try:
-                    weight_tensor = args[1]
-                    dequantized_weight = weight_tensor.dequantize(device=args[0].device, dtype=args[0].dtype)
-                    new_args = (args[0], dequantized_weight) + args[2:]
-                    return func(*new_args, **kwargs)
-                except Exception as e:
-                    if debug:
-                        debug.log(f"Error in linear dequantization: {e}", level="WARNING", category="dit", force=True)
-                        debug.log(f"Function: {func}", level="WARNING", category="dit", force=True, indent_level=1)
-                        debug.log(f"Args: {[arg.shape if hasattr(arg, 'shape') else type(arg) for arg in args]}", level="WARNING", category="dit", force=True, indent_level=1)
-                    raise
-        
-        # Handle matrix multiplication operations that need dequantization
-        if func in {torch.matmul, torch.mm, torch.bmm, torch.addmm, torch.addmv,
-                    torch.addr, torch.baddbmm, torch.chain_matmul}:
-            try:
-                new_args = []
-                for arg in args:
-                    if isinstance(arg, cls):
-                        new_args.append(arg.dequantize())
-                    else:
-                        new_args.append(arg)
-                return func(*tuple(new_args), **kwargs)
-            except Exception as e:
-                if debug:
-                    debug.log(f"Error in {func.__name__} dequantization: {e}", level="WARNING", category="dit", force=True)
-                raise
-
-        # Handle conv2d/conv3d operations (critical for GGUF VAE models)
-        # Conv3d layers (InflatedCausalConv3d) are not replaced by layer replacement
-        if func in {torch.nn.functional.conv2d, torch.nn.functional.conv3d}:
-            if len(args) >= 2 and isinstance(args[1], cls):  # weight is second arg
-                try:
-                    weight_tensor = args[1]
-                    dequantized_weight = weight_tensor.dequantize(device=args[0].device, dtype=args[0].dtype)
-                    new_args = (args[0], dequantized_weight) + args[2:]
-                    return func(*new_args, **kwargs)
-                except Exception as e:
-                    if debug:
-                        debug.log(f"Error in conv dequantization: {e}", level="WARNING", category="dit", force=True)
-                    raise
-        
-        # For ALL other operations, delegate to parent WITHOUT dequantization
-        # This includes .cpu(), .to(), .device, .dtype, .shape, etc.
-        return super().__torch_function__(func, types, args, kwargs)
+def _reject_unsupported_dit_precision(checkpoint_path: Optional[str]) -> None:
+    if not checkpoint_path:
+        return
+    name = os.path.basename(str(checkpoint_path)).lower()
+    if "fp16" in name or "fp8" in name:
+        raise ValueError(
+            f"Unsupported DiT precision: {os.path.basename(str(checkpoint_path))}. "
+            "This build supports ConvRot INT8, NVFP4 and W4A8 packs only; "
+            "FP16, FP8 and GGUF checkpoints are removed."
+        )
 
 
 def prepare_model_structure(
@@ -485,6 +204,8 @@ def prepare_model_structure(
         raise ValueError(f"Debug instance required for prepare_model_structure")
     
     is_dit = (model_type == "dit")
+    if is_dit:
+        _reject_unsupported_dit_precision(checkpoint_path)
     model_type_upper = "DiT" if is_dit else "VAE"
     model_config = config.dit.model if is_dit else config.vae.model
     
@@ -656,7 +377,7 @@ def _load_model_weights(model: torch.nn.Module, checkpoint_path: str, target_dev
                         used_meta: bool, model_type: str, cpu_reason: str, 
                         debug: Optional['Debug'] = None, override_dtype: Optional[torch.dtype] = None) -> torch.nn.Module:
     """
-    Load model weights from checkpoint file with optimized GGUF support.
+    Load model weights from checkpoint file.
     
     For meta-initialized models, materializes to target device.
     For standard models, loads weights and applies state dict.
@@ -715,11 +436,7 @@ def _load_model_weights(model: torch.nn.Module, checkpoint_path: str, target_dev
     # Log weight statistics
     _log_weight_stats(state, used_meta, model_type, debug)
     
-    # Handle GGUF or standard loading
-    if checkpoint_path.endswith('.gguf'):
-        model = _load_gguf_weights(model, state, used_meta, model_type_lower, debug)
-    else:
-        model = _load_standard_weights(model, state, used_meta, model_type, model_type_lower, debug)
+    model = _load_standard_weights(model, state, used_meta, model_type, model_type_lower, debug)
     
     # Clean up state dict
     del state
@@ -752,146 +469,6 @@ def _log_weight_stats(state: Dict[str, torch.Tensor], used_meta: bool, model_typ
     action = "Materializing" if used_meta else "Applying"
     debug.log(f"{action} {model_type}: {num_params} parameters, {total_size_mb:.2f}MB total", 
              category=model_type.lower())
-
-
-def apply_gguf_parameters(model: torch.nn.Module, state: Dict[str, torch.Tensor], 
-                           model_state: Dict[str, torch.Tensor], debug: Optional['Debug'] = None) -> Dict[str, Any]:
-    """
-    Apply GGUF parameters to model, handling both meta and materialized models.
-    
-    Returns:
-        Statistics dictionary with loaded count, quantized count, and parameter names
-    """
-    loaded_names = set()
-    quantized_count = 0
-    
-    for name, param in state.items():
-        if name not in model_state:
-            continue
-            
-        model_param = model_state[name]
-        param_shape = _get_tensor_shape(param)
-        
-        if param_shape != model_param.shape:
-            debug.log(f"Unexpected shape mismatch for {name}: {param_shape} vs {model_param.shape}", 
-                     level="ERROR", category="dit", force=True)
-            raise ValueError(f"Shape mismatch for parameter {name}")
-        
-        # Apply parameter based on device type
-        with torch.no_grad():
-            if model_param.device.type == 'meta':
-                _set_parameter_on_meta_model(model, name, param, debug)
-            else:
-                _set_parameter_on_materialized_model(model, name, param, debug)
-        
-        loaded_names.add(name)
-        if _is_quantized_tensor(param):
-            quantized_count += 1
-    
-    return {
-        'loaded': len(loaded_names), 
-        'quantized': quantized_count, 
-        'loaded_names': loaded_names
-    }
-
-
-def _set_parameter_on_meta_model(model: torch.nn.Module, param_name: str, 
-                                 param_value: torch.Tensor, debug: Optional['Debug'] = None) -> None:
-    """Set parameter on meta device model."""
-    module, attr_name = _navigate_to_parameter(model, param_name)
-    new_param = _create_gguf_parameter(param_value, debug)
-    setattr(module, attr_name, new_param)
-
-
-def _set_parameter_on_materialized_model(model: torch.nn.Module, param_name: str, 
-                                         param_value: torch.Tensor, debug: Optional['Debug'] = None) -> None:
-    """Set parameter on already materialized model."""
-    module, attr_name = _navigate_to_parameter(model, param_name)
-    
-    if _is_quantized_tensor(param_value):
-        # For quantized tensors, replace with wrapped parameter
-        new_param = _create_gguf_parameter(param_value, debug)
-        setattr(module, attr_name, new_param)
-    else:
-        # For regular tensors, just copy
-        existing_param = getattr(module, attr_name)
-        existing_param.copy_(param_value)
-
-
-def _navigate_to_parameter(model: torch.nn.Module, param_path: str) -> Tuple[torch.nn.Module, str]:
-    """
-    Navigate to the module containing a parameter.
-    
-    Args:
-        model: Root model
-        param_path: Dot-separated path to parameter
-        
-    Returns:
-        Tuple of (parent module, parameter name)
-    """
-    path_parts = param_path.split('.')
-    module = model
-    
-    # Navigate to parent module
-    for part in path_parts[:-1]:
-        module = getattr(module, part)
-    
-    return module, path_parts[-1]
-
-
-def _create_gguf_parameter(tensor: torch.Tensor, debug: Optional['Debug'] = None) -> torch.nn.Parameter:
-    """
-    Create a parameter from a GGUF tensor, preserving quantization info.
-    
-    Args:
-        tensor: GGUF tensor (may be quantized)
-        debug: Debug instance for logging
-        
-    Returns:
-        Parameter with GGUF attributes and dequantize method if quantized
-    """
-    param = torch.nn.Parameter(tensor, requires_grad=False)
-    
-    # Preserve GGUF attributes if present
-    if hasattr(tensor, 'tensor_type'):
-        param.tensor_type = tensor.tensor_type
-        param.tensor_shape = tensor.tensor_shape
-        
-        # Add dequantize method for runtime dequantization
-        param.gguf_dequantize = _create_dequantize_method(tensor, debug)
-    
-    return param
-
-
-def _get_tensor_shape(tensor: torch.Tensor) -> torch.Size:
-    """Get the logical shape of a tensor (handling GGUF quantized tensors)."""
-    if hasattr(tensor, 'tensor_shape'):
-        return tensor.tensor_shape
-    return tensor.shape
-
-
-def _is_quantized_tensor(tensor: torch.Tensor) -> bool:
-    """Check if a tensor is GGUF quantized."""
-    return hasattr(tensor, 'tensor_type') and hasattr(tensor, 'tensor_shape')
-
-
-def _report_parameter_mismatches(state: Dict[str, torch.Tensor], 
-                                 model_state: Dict[str, torch.Tensor], 
-                                 loaded_names: set, debug: Optional['Debug'] = None) -> None:
-    """Report any parameter mismatches between GGUF and model."""
-    # Check for unmatched GGUF parameters
-    unmatched = [name for name in state if name not in model_state]
-    if unmatched:
-        debug.log(f"Warning: {len(unmatched)} parameters from GGUF not found in model", 
-                 level="WARNING", category="dit", force=True)
-        debug.log(f"First few unmatched: {unmatched[:5]}", level="WARNING", category="dit", force=True, indent_level=1)
-    
-    # Check for missing model parameters  
-    missing = [name for name in model_state if name not in loaded_names]
-    if missing:
-        debug.log(f"Warning: {len(missing)} model parameters not loaded from GGUF", 
-                 level="WARNING", category="dit", force=True)
-        debug.log(f"First few missing: {missing[:5]}", level="WARNING", category="dit", force=True, indent_level=1)
 
 
 def initialize_meta_buffers(model: torch.nn.Module, target_device: torch.device, debug: Optional['Debug'] = None) -> None:
@@ -947,7 +524,7 @@ def initialize_meta_buffers_impl(model: torch.nn.Module, target_device: torch.de
 def _load_standard_weights(model: torch.nn.Module, state: Dict[str, torch.Tensor], 
                           used_meta: bool, model_type: str, model_type_lower: str,
                           debug: Optional['Debug'] = None) -> torch.nn.Module:
-    """Load standard (non-GGUF) weights into model."""
+    """Load standard weights into model."""
     debug.start_timer(f"{model_type_lower}_state_apply")
     model.load_state_dict(state, strict=False, assign=True)
     
@@ -962,133 +539,3 @@ def _load_standard_weights(model: torch.nn.Module, state: Dict[str, torch.Tensor
     return model
 
 
-def _load_gguf_weights(model: torch.nn.Module, state: Dict[str, torch.Tensor], 
-                      used_meta: bool, model_type_lower: str, debug: Optional['Debug'] = None) -> torch.nn.Module:
-    """
-    Load GGUF quantized weights into model with architecture validation.
-    
-    Args:
-        model: Target model
-        state: GGUF state dict with quantized tensors
-        used_meta: Whether model was initialized on meta device
-        model_type_lower: Lowercase model type for logging
-        debug: Debug instance
-        
-    Returns:
-        Model with GGUF weights loaded
-    """
-    debug.log("Loading GGUF weights", category="dit")
-    
-    # Get model state dict for validation
-    model_state = model.state_dict()
-    
-    # Validate architecture compatibility
-    _validate_gguf_architecture(state, model_state, debug)
-    
-    # Load GGUF parameters
-    stats = apply_gguf_parameters(model, state, model_state, debug)
-    
-    # Log results
-    debug.log(f"GGUF loading complete: {stats['loaded']} parameters loaded", category="success")
-    debug.log(f"Quantized parameters: {stats['quantized']}", category="info")
-    
-    # Report any mismatches
-    _report_parameter_mismatches(state, model_state, stats['loaded_names'], debug)
-    
-    # Replace Linear/Conv2d layers with quantized versions for optimal precision handling
-    if stats['quantized'] > 0:
-        debug.log("Replacing layers with GGUF-optimized versions for precision handling", category="dit")
-        
-        replacements, quant_types = replace_linear_with_quantized(model, debug=debug)
-        
-        if replacements > 0:
-            debug.log(f"Replaced {replacements} layers with GGUF-optimized versions", category="success")
-            
-            # Show actual quantization types found and precision strategy
-            if quant_types:
-                qtypes_str = ', '.join([f"{qtype}:{count}" for qtype, count in quant_types.items()])
-                debug.log(
-                    f"GGUF precision path: {qtypes_str} → FP16 (preserve) → BF16/FP32 (compute)", 
-                    category="precision"
-                )
-            else:
-                debug.log(
-                    "GGUF precision: Dequantizing to FP16 first, then converting to compute dtype", 
-                    category="precision"
-                )
-        else:
-            debug.log("Warning: No layers were replaced despite having quantized parameters", 
-                     level="WARNING", category="dit", force=True)
-    
-    return model
-
-
-def _validate_gguf_architecture(state: Dict[str, torch.Tensor], 
-                                model_state: Dict[str, torch.Tensor], debug: Optional['Debug'] = None) -> None:
-    """
-    Validate GGUF model architecture matches target model.
-    
-    Raises:
-        ValueError: If architecture mismatch is detected
-    """
-    key_params = [
-        "blocks.0.attn.proj_qkv.vid.weight",
-        "blocks.0.attn.proj_qkv.txt.weight", 
-        "blocks.0.mlp.vid.proj_in.weight"
-    ]
-
-    for key in key_params:
-        if key in state and key in model_state:
-            model_shape = model_state[key].shape
-            gguf_shape = _get_tensor_shape(state[key])
-            
-            if model_shape != gguf_shape:
-                # Check if it's just a quantization difference
-                if hasattr(state[key], 'tensor_shape') and state[key].tensor_shape == model_shape:
-                    continue
-                    
-                raise ValueError(
-                    f"GGUF model architecture mismatch: This GGUF model is incompatible with the current architecture.\n\n"
-                    f"Detected mismatch:\n"
-                    f"  Parameter: {key}\n"
-                    f"  Expected shape: {model_shape}\n"
-                    f"  GGUF shape: {gguf_shape}\n\n"
-                    f"Possible solutions:\n"
-                    f"1. Use a GGUF model that matches the current architecture\n"
-                    f"2. Try using a regular FP16 model instead\n"
-                    f"3. Verify you're using the correct model variant (3B vs 7B)"
-                )
-    
-    debug.log(f"Architecture check complete, no shape mismatch", category="success")
-
-
-def _create_dequantize_method(tensor: torch.Tensor, debug: Optional['Debug'] = None) -> callable:
-    """
-    Create a dequantization method for a GGUF tensor.
-    
-    Args:
-        tensor: GGUF quantized tensor with tensor_type and tensor_shape attributes
-        debug: Debug instance
-        
-    Returns:
-        Callable dequantization method
-    """
-    def dequantize(device: Optional[torch.device] = None, 
-                   dtype: torch.dtype = torch.float16) -> torch.Tensor:
-        """Dequantize GGUF tensor on demand."""
-        if hasattr(tensor, 'dequantize'):
-            return tensor.dequantize(device, dtype)
-        
-        try:
-            # Fallback to manual dequantization using gguf library
-            numpy_data = tensor.cpu().numpy()
-            dequantized = gguf.quants.dequantize(numpy_data, tensor.tensor_type)
-            result = torch.from_numpy(dequantized).to(device or tensor.device, dtype)
-            result.requires_grad_(False)
-            return result.reshape(tensor.tensor_shape)
-        except Exception as e:
-            if debug:
-                debug.log(f"Warning: Could not dequantize tensor: {e}", level="WARNING", category="dit", force=True)
-            return tensor.to(device or tensor.device, dtype)
-    
-    return dequantize

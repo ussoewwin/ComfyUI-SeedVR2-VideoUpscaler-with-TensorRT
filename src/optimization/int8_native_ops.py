@@ -7,7 +7,7 @@ load requires Linear modules that already implement
 ``load_state_dict`` time. That is provided by
 ``comfy.ops.mixed_precision_ops``.
 
-Post-load Linear replace (GGUF-style) does not interpret ``comfy_quant`` and
+A post-load Linear replace does not interpret ``comfy_quant`` and
 is the wrong path for this format.
 """
 

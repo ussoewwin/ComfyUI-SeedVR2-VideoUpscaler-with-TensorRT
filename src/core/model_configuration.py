@@ -83,9 +83,9 @@ from .fix_inductor import _fix_inductor_windows_encoding
 # This ensures settings are active before any compilation occurs
 try:
     import torch._dynamo
-    # Fix for GGUF/Quantized models: Guard check failed on quantized_weight size mismatch
+    # Fix for quantized models: Guard check failed on quantized_weight size mismatch
     # Allow dynamic parameter shapes to prevent recompilation loops or guard failures
-    # This is critical for GGUF models where buffer sizes might vary
+    # This is critical where quantized buffer sizes might vary
     torch._dynamo.config.force_parameter_static_shapes = False
     # Suppress errors to prevent crashing on minor guard failures if possible
     torch._dynamo.config.suppress_errors = True
@@ -740,8 +740,8 @@ def _acquire_runner(
             - dit_id: DiT node ID for cache lookup
             - vae_id: VAE node ID for cache lookup
             - reusing_runner: Flag to be updated if template is reused
-        dit_model: DiT model filename for validation (e.g., "seedvr2_ema_3b_fp16.safetensors")
-        vae_model: VAE model filename for validation (e.g., "ema_vae_fp16.safetensors")
+        dit_model: DiT model filename (e.g., "seedvr2_3b_convrot_int8.safetensors")
+        vae_model: VAE model filename
         base_cache_dir: Base directory for model files
         debug: Debug instance for logging
         
@@ -853,8 +853,8 @@ def configure_runner(
     Handles model changes and caching logic with independent DiT/VAE caching support.
     
     Args:
-        dit_model: DiT model filename (e.g., "seedvr2_ema_3b_fp16.safetensors")
-        vae_model: VAE model filename (e.g., "ema_vae_fp16.safetensors")
+        dit_model: DiT model filename (e.g., "seedvr2_3b_convrot_int8.safetensors")
+        vae_model: VAE model filename
         base_cache_dir: Base directory containing model files
         debug: Debug instance for logging (required)
         ctx: Generation context from setup_generation_context
@@ -1109,7 +1109,7 @@ def _setup_dit_model(
         cache_context: Cache context dict with keys:
             - cached_dit: Cached DiT model instance (or None)
             - dit_id: Node ID for cache operations
-        dit_model: DiT model filename (e.g., "seedvr2_ema_3b_fp16.safetensors")
+        dit_model: DiT model filename (e.g., "seedvr2_3b_convrot_int8.safetensors")
         base_cache_dir: Base directory containing model files
         block_swap_config: BlockSwap configuration to store (not applied here)
         debug: Debug instance for logging
@@ -1184,7 +1184,7 @@ def _setup_vae_model(
         cache_context: Cache context dict with keys:
             - cached_vae: Cached VAE model instance (or None)
             - vae_id: Node ID for cache operations
-        vae_model: VAE model filename (e.g., "ema_vae_fp16.safetensors")
+        vae_model: VAE model filename
         base_cache_dir: Base directory containing model files
         debug: Debug instance for logging
         
@@ -1256,7 +1256,7 @@ def apply_model_specific_config(model: torch.nn.Module, runner: VideoDiffusionIn
                                 config: OmegaConf, is_dit: bool, 
                                 debug: Optional['Debug'] = None) -> torch.nn.Module:
     """
-    Apply model-specific configurations (FP8, BlockSwap, torch.compile).
+    Apply model-specific configurations (quantized ops, BlockSwap, torch.compile).
     
     This function is idempotent and can be safely called on both newly materialized
     and already-configured models. It checks state flags to determine what needs

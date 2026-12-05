@@ -8,6 +8,7 @@ import torch
 from comfy_api.latest import io
 from typing import Tuple, Dict, Any, Optional
 from ..utils.constants import get_base_cache_dir, __version__
+from ..utils.model_registry import DEFAULT_DIT, DEFAULT_VAE
 from ..utils.downloads import download_weight
 from ..utils.debug import Debug
 from ..core.generation_phases import (
@@ -42,7 +43,7 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
     SeedVR2 Video Upscaler ComfyUI Node
     
     High-quality video upscaling using diffusion models with support for:
-    - Multiple model variants (3B/7B, FP16/FP8)
+    - Multiple model variants (3B/7B, INT8 / NVFP4 / W4A8)
     - Adaptive VRAM management
     - Advanced dtype compatibility
     - Optimized inference pipeline
@@ -382,12 +383,12 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
                 pass
         
         # Extract configuration from dict inputs
-        dit_model = dit.get("model", "seedvr2_ema_3b_fp16.safetensors")
+        dit_model = dit.get("model", DEFAULT_DIT)
         # Separate encoder/decoder configs - if only one is connected, share config across both
         encode_cfg: Dict[str, Any] = dict(vae_encode) if vae_encode is not None else (dict(vae_decode) if vae_decode is not None else {})
         decode_cfg: Dict[str, Any] = dict(vae_decode) if vae_decode is not None else (dict(vae_encode) if vae_encode is not None else {})
 
-        # If either encoder or decoder is TensorRT, BOTH strictly use TensorRT (zero fallback to FP16)
+        # If either encoder or decoder is TensorRT, BOTH strictly use TensorRT (zero fallback to the standard VAE)
         _is_trt = bool(
             encode_cfg.get("use_tensorrt_vae", False)
             or decode_cfg.get("use_tensorrt_vae", False)
@@ -400,7 +401,7 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
             decode_cfg["use_tensorrt_vae"] = True
             decode_cfg["vae_backend"] = "tensorrt"
 
-        vae_model = encode_cfg.get("model", "ema_vae_fp16.safetensors")
+        vae_model = encode_cfg.get("model", DEFAULT_VAE)
         dit_device = torch.device(dit.get("device", "cuda:0"))
         vae_device = torch.device(encode_cfg.get("device", "cuda:0"))
         dit_id = dit.get("node_id", "dit_node")
@@ -564,7 +565,7 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
                 os.environ.pop("SEEDVR2_NORM_BF16", None)
 
             # TensorRT VAE flags: If TRT is enabled or either endpoint is TRT,
-            # both encode and decode MUST run TensorRT. No silent fallback to FP16.
+            # both encode and decode MUST run TensorRT. No silent fallback to the standard VAE.
             _trt_active = bool(
                 encode_cfg.get("use_tensorrt_vae", False)
                 or decode_cfg.get("use_tensorrt_vae", False)

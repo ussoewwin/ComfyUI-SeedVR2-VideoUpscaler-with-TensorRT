@@ -476,8 +476,8 @@ def prepare_runner(
     Handles model changes and caching logic with independent DiT/VAE caching support.
     
     Args:
-        dit_model: DiT model filename (e.g., "seedvr2_ema_3b_fp16.safetensors")
-        vae_model: VAE model filename (e.g., "ema_vae_fp16.safetensors")
+        dit_model: DiT model filename (e.g., "seedvr2_3b_convrot_int8.safetensors")
+        vae_model: VAE model filename
         model_dir: Base directory containing model files
         debug: Debug instance for logging (required)
         ctx: Generation context from setup_generation_context

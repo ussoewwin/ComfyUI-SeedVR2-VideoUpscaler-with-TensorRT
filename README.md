@@ -20,7 +20,7 @@
 >
 > This page, the code and the model files stay online for existing workflows.
 
-**Thank you** to everyone who tested this node, reported bugs, sent pull requests, shared GGUF models and helped others in Discussions. Many of you are named in [Credits](#-credits). Thank you to ByteDance Seed for releasing SeedVR2 under Apache 2.0 and for linking this node from their repository. Thank you to the ComfyUI team for the native nodes.
+**Thank you** to everyone who tested this node, reported bugs, sent pull requests, shared models and helped others in Discussions. Many of you are named in [Credits](#-credits). Thank you to ByteDance Seed for releasing SeedVR2 under Apache 2.0 and for linking this node from their repository. Thank you to the ComfyUI team for the native nodes.
 
 *NumZ and AInVFX*
 
@@ -68,7 +68,7 @@ Built engines land in `tensorrt_backend/artifacts/` and automatically populate t
 
 #### Node Parameters & Settings
 
-- **`model`**: Source PyTorch VAE model checkpoint (e.g. `ema_vae_fp16.safetensors`).
+- **`model`**: Source PyTorch VAE model checkpoint (FP16 and FP8 VAE checkpoints are no longer supported).
 - **`frames`**: Target frame count for the engine. Automatically normalized to the required **4n+1** sequence format (e.g. `5`, `21`, `29`, `61`, `89`, `101`, `185`, `205`).
 - **`tile_size`**: Spatial tile size (`256` or `512`):
   - **`256`**: Smaller spatial patches; lower compilation and runtime VRAM. Recommended for long frame sequences (60f–185f+) on 16GB–24GB VRAM GPUs.
@@ -94,11 +94,11 @@ Built engines land in `tensorrt_backend/artifacts/` and automatically populate t
 
 ![SeedVR2 (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
 
-The **`SeedVR2 (Down)Load DiT Model`** node is the standard DiT loader. It loads the DiT checkpoint (FP16 or ConvRot INT8 / NVFP4 quantized) onto the compute device, with BlockSwap (`blocks_to_swap` / `swap_io_components`) available to move parts of the model to an offload device for low-VRAM systems. Its output type is `SEEDVR2_DIT`, identical to the DisTorch2 loader, so it connects to the **`SeedVR2 Video Upscaler`** node the same way.
+The **`SeedVR2 (Down)Load DiT Model`** node is the standard DiT loader. It loads the DiT checkpoint (ConvRot INT8 / NVFP4 quantized) onto the compute device, with BlockSwap (`blocks_to_swap` / `swap_io_components`) available to move parts of the model to an offload device for low-VRAM systems. Its output type is `SEEDVR2_DIT`, identical to the DisTorch2 loader, so it connects to the **`SeedVR2 Video Upscaler`** node the same way.
 
 #### Node Parameters & Settings
 
-- **`model`**: DiT checkpoint (e.g. `seedvr2_7b_convrot_int8.safetensors`). Quantized (INT8 / NVFP4 / W4A8) and FP16 checkpoints are supported.
+- **`model`**: DiT checkpoint (e.g. `seedvr2_7b_convrot_int8.safetensors`). ConvRot INT8 / NVFP4 / W4A8 quantized packs are supported.
   - *W4A8 Support Note:* W4A8 checkpoints (`seedvr2_7b_convrot_w4a8.safetensors`, `seedvr2_7b_sharp_convrot_w4a8.safetensors`) operate with low VRAM consumption exclusively on this legacy loader. Operation of W4A8 is officially guaranteed only on this standard/legacy loader node.
 - **`device`**: Compute device for DiT inference.
 - **`blocks_to_swap`**: Number of transformer blocks swapped between devices during inference (0 = disabled). Requires `offload_device` to be set and different from `device`.
@@ -118,7 +118,7 @@ The **`SeedVR2 (Down)Load DiT Model with Distorch2`** node hosts the entire (qua
 
 #### Node Parameters & Settings
 
-- **`model`**: DiT checkpoint (e.g. `seedvr2_7b_convrot_int8.safetensors`). Quantized (INT8 / NVFP4 / W4A8) and FP16 checkpoints are supported.
+- **`model`**: DiT checkpoint (e.g. `seedvr2_7b_convrot_int8.safetensors`). ConvRot INT8 / NVFP4 / W4A8 quantized packs are supported.
   - *W4A8 Notice:* W4A8 packs are accounted for by the DisTorch2 bridge's packed-size calculation, including companion scale tensors. W4A8 under DisTorch2 can still increase VRAM consumption; the standard/legacy loader (**`SeedVR2 (Down)Load DiT Model`**) remains the recommended path for W4A8 models.
 - **`device`**: Compute device for DiT inference.
 - **`attention_mode`**: Attention backend (identical to the standard loader).

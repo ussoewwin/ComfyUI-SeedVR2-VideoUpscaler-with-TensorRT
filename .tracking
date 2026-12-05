@@ -114,8 +114,6 @@ src/models/video_vae_v3/s8_c16_t4_inflation_sd3.yaml
 src/optimization/__init__.py
 src/optimization/blockswap.py
 src/optimization/compatibility.py
-src/optimization/gguf_dequant.py
-src/optimization/gguf_ops.py
 src/optimization/memory_manager.py
 src/optimization/performance.py
 src/utils/__init__.py

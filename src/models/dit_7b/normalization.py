@@ -97,11 +97,10 @@ class CustomRMSNorm(nn.Module):
         rms = torch.sqrt(variance + self.eps)
         normalized = input / rms
         if self.elementwise_affine:
-            if hasattr(torch, "float8_e4m3fn"):
-                fp8_types = (torch.float8_e4m3fn, torch.float8_e5m2)
-                if self.weight.dtype in fp8_types:
-                    return normalized * self.weight.to(input.dtype)
-            return normalized * self.weight
+            w = self.weight
+            if w.dtype != input.dtype:
+                w = w.to(input.dtype)
+            return normalized * w
         return normalized
 
 

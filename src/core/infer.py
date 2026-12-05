@@ -45,7 +45,7 @@ def _trt_encode_batch(enc_sample, vae, dit_model, engine_frames_setting, engine_
 
     Engine selection is based on this batch's actual length (pick_engine_frames),
     so any available engine (e.g. 5f/21f/29f) is used instead of silently falling
-    back to the fp16 VAE. Batches shorter than the smallest engine are padded to
+    back to the standard VAE. Batches shorter than the smallest engine are padded to
     engine size, encoded in 1 shot, then cropped back.
     """
     from .trt_encoder import encode as trt_encode, pick_engine_frames
@@ -104,7 +104,7 @@ def _trt_decode_batch(dec_latent, vae, dit_model, engine_frames_setting, engine_
 
     Engine selection is based on this batch's actual length (pick_engine_frames),
     so any downloaded engine (e.g. 41f/61f) is used instead of silently falling
-    back to the fp16 VAE. Batches shorter than the smallest engine are padded to
+    back to the standard VAE. Batches shorter than the smallest engine are padded to
     engine size, decoded in 1 shot, then cropped back.
     """
     from .trt_decoder import decode as trt_decode, pick_engine_frames
@@ -280,7 +280,7 @@ class VideoDiffusionInfer():
 
             # VAE process by each group.
             for sample in batches:
-                # Check TensorRT VAE encoder: strictly prioritize TensorRT, no silent FP16 fallback
+                # Check TensorRT VAE encoder: strictly prioritize TensorRT, no silent standard-VAE fallback
                 _enc_trt = (
                     getattr(self, "use_tensorrt_vae_encode", False)
                     or getattr(self, "use_tensorrt_vae_decode", False)
@@ -288,20 +288,20 @@ class VideoDiffusionInfer():
                     or os.environ.get("SEEDVR2_TRT_ENCODER", "0") == "1"
                 )
                 if _enc_trt or os.environ.get("SEEDVR2_TRT_ENCODER", "0") == "1":
-                    # No silent fp16 fallback: selecting the TensorRT encoder means
+                    # No silent standard-VAE fallback: selecting the TensorRT encoder means
                     # TRT must encode. A missing engine / any failure raises a clear
-                    # error instead of quietly running the standard (fp16) VAE.
+                    # error instead of quietly running the standard VAE.
                     from .trt_encoder import encode as trt_encode, HAS_TRT as _trt_has
                     if not _trt_has:
                         raise RuntimeError(
                             "TensorRT VAE Encoder is selected but TensorRT is not available. "
-                            "Install tensorrt-rtx or use SeedVR2LoadVAEModel for fp16 encode."
+                            "Install tensorrt-rtx or use SeedVR2LoadVAEModel for a standard VAE encode."
                         )
                     enc_sample = sample if sample.ndim == 5 else sample.unsqueeze(0)
                     if enc_sample.ndim != 5:
                         raise RuntimeError(
                             f"TensorRT VAE Encoder expects [1,C,T,H,W], got {tuple(sample.shape)}. "
-                            "Use SeedVR2LoadVAEModel for fp16 encode."
+                            "Use SeedVR2LoadVAEModel for a standard VAE encode."
                         )
                     self.debug.log(f"Encoding with TensorRT VAE Encoder (engine={getattr(self, 'use_tensorrt_engine_frames', 'auto')})", category="info", indent_level=1)
                     latent = _trt_encode_batch(enc_sample, self.vae, self._resolve_dit_name(), getattr(self, 'use_tensorrt_engine_frames', 'auto'), getattr(self, 'use_tensorrt_engine_tile', 'auto'))
@@ -418,7 +418,7 @@ class VideoDiffusionInfer():
                 latent = optimized_channels_to_second(latent)
                 latent = latent.squeeze(2)
 
-                # Check TensorRT VAE decoder: strictly prioritize TensorRT, no silent FP16 fallback
+                # Check TensorRT VAE decoder: strictly prioritize TensorRT, no silent standard-VAE fallback
                 _dec_trt = (
                     getattr(self, "use_tensorrt_vae_decode", False)
                     or getattr(self, "use_tensorrt_vae_encode", False)
@@ -426,14 +426,14 @@ class VideoDiffusionInfer():
                     or os.environ.get("SEEDVR2_TRT_DECODER", "0") == "1"
                 )
                 if _dec_trt or os.environ.get("SEEDVR2_TRT_DECODER", "0") == "1":
-                    # No silent fp16 fallback: selecting the TensorRT decoder means
+                    # No silent standard-VAE fallback: selecting the TensorRT decoder means
                     # TRT must decode. A missing engine / any failure raises a clear
-                    # error instead of quietly running the standard (fp16) VAE.
+                    # error instead of quietly running the standard VAE.
                     from .trt_decoder import decode as trt_decode, HAS_TRT as _trt_has
                     if not _trt_has:
                         raise RuntimeError(
                             "TensorRT VAE Decoder is selected but TensorRT is not available. "
-                            "Install tensorrt-rtx or use SeedVR2LoadVAEModel for fp16 decode."
+                            "Install tensorrt-rtx or use SeedVR2LoadVAEModel for a standard VAE decode."
                         )
                     # latent may be 5D [B,C,T,H,W] (video) or 4D [B,C,H,W]
                     # (single-image: the temporal dim was squeezed earlier). For
@@ -442,7 +442,7 @@ class VideoDiffusionInfer():
                     if dec_latent.ndim != 5:
                         raise RuntimeError(
                             f"TensorRT VAE Decoder expects [1,C,T,H,W], got {tuple(latent.shape)}. "
-                            "Use SeedVR2LoadVAEModel for fp16 decode."
+                            "Use SeedVR2LoadVAEModel for a standard VAE decode."
                         )
                     self.debug.log(f"Decoding with TensorRT VAE Decoder (engine={getattr(self, 'use_tensorrt_decode_engine_frames', 'auto')})", category="info", indent_level=1)
                     sample = _trt_decode_batch(dec_latent, self.vae, self._resolve_dit_name(), getattr(self, 'use_tensorrt_decode_engine_frames', 'auto'), getattr(self, 'use_tensorrt_decode_engine_tile', 'auto'))

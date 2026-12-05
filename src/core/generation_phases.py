@@ -13,7 +13,7 @@ performance especially when using model offloading.
 
 Key Features:
 - Four-phase pipeline (encode-all → upscale-all → decode-all → postprocess-all) for efficiency
-- Native FP8 pipeline support for 2x speedup and 50% VRAM reduction
+- Native INT8 / NVFP4 / W4A8 pipeline support
 - Temporal overlap support for smooth transitions between batches
 - Adaptive dtype detection and configuration
 - Memory-efficient pre-allocated batch processing
