@@ -39,7 +39,7 @@ Official release of [SeedVR2](https://github.com/ByteDance-Seed/SeedVR) for Comf
 
 This repository is a fork of the official repository ([https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler)), created under the Apache 2.0 license. It independently implements support for ConvRot INT8, ConvRot W4A8, and NVFP4 quantized models, along with VRAM-saving features.
 
-This fork no longer loads FP16, FP8, or GGUF DiT checkpoints. Supported DiT checkpoints are the ConvRot INT8, NVFP4, and W4A8 packs; the FP16 VAE remains supported.
+This fork does not support FP16, FP8, or GGUF DiT checkpoints. Supported DiT checkpoints are the ConvRot INT8, NVFP4, and W4A8 packs; the FP16 VAE remains supported.
 
 ![SeedVR2 logo](docs/logo.png)
 
@@ -188,7 +188,7 @@ https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
 ### Technical Guides (This Fork)
 
 > [!NOTE]
-> Some guides below predate the DiT FP16 / FP8 / GGUF checkpoint removal. Treat those format mentions as historical; the FP16 VAE remains supported.
+> Some guides below mention FP16, FP8, or GGUF DiT checkpoints. Those checkpoint formats are unsupported. The FP16 VAE remains supported.
 
 - [3B INT8 / NVFP4 Model Registry Guide](md/SEEDVR2_3B_INT8_NVFP4_REGISTRY_GUIDE.md)
 - [INT8 Native Ops Inference Guide](md/SEEDVR2_INT8_NATIVE_OPS_GUIDE.md)
