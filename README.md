@@ -39,6 +39,8 @@ Official release of [SeedVR2](https://github.com/ByteDance-Seed/SeedVR) for Comf
 
 This repository is a fork of the official repository ([https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler)), created under the Apache 2.0 license. It independently implements support for ConvRot INT8, ConvRot W4A8, and NVFP4 quantized models, along with VRAM-saving features.
 
+This fork no longer loads FP16, FP8, or GGUF DiT checkpoints. Supported DiT checkpoints are the ConvRot INT8, NVFP4, and W4A8 packs; the FP16 VAE remains supported.
+
 ![SeedVR2 logo](docs/logo.png)
 
 ## Workflow & Node Examples
@@ -94,7 +96,7 @@ Built engines land in `tensorrt_backend/artifacts/` and automatically populate t
 
 ![SeedVR2 (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
 
-The **`SeedVR2 (Down)Load DiT Model`** node is the standard DiT loader. It loads the DiT checkpoint (ConvRot INT8 / NVFP4 quantized) onto the compute device, with BlockSwap (`blocks_to_swap` / `swap_io_components`) available to move parts of the model to an offload device for low-VRAM systems. Its output type is `SEEDVR2_DIT`, identical to the DisTorch2 loader, so it connects to the **`SeedVR2 Video Upscaler`** node the same way.
+The **`SeedVR2 (Down)Load DiT Model`** node is the standard DiT loader. It loads the DiT checkpoint (ConvRot INT8 / NVFP4 / W4A8 quantized) onto the compute device, with BlockSwap (`blocks_to_swap` / `swap_io_components`) available to move parts of the model to an offload device for low-VRAM systems. Its output type is `SEEDVR2_DIT`, identical to the DisTorch2 loader, so it connects to the **`SeedVR2 Video Upscaler`** node the same way.
 
 #### Node Parameters & Settings
 
@@ -184,6 +186,9 @@ https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
 - [SeedVR2 7B Quantization Benchmark Results](benchmark/benchmark%20result.md)
 
 ### Technical Guides (This Fork)
+
+> [!NOTE]
+> Some guides below predate the DiT FP16 / FP8 / GGUF checkpoint removal. Treat those format mentions as historical; the FP16 VAE remains supported.
 
 - [3B INT8 / NVFP4 Model Registry Guide](md/SEEDVR2_3B_INT8_NVFP4_REGISTRY_GUIDE.md)
 - [INT8 Native Ops Inference Guide](md/SEEDVR2_INT8_NATIVE_OPS_GUIDE.md)

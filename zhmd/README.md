@@ -13,6 +13,8 @@
 
 本仓库是官方仓库（[https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler)）的 Fork，基于 Apache 2.0 许可证创建。独立实现了 ConvRot INT8、ConvRot W4A8 与 NVFP4 量化模型支持，以及显存（VRAM）节省功能。
 
+本 Fork 已移除 DiT 的 FP16、FP8 与 GGUF 检查点加载。支持的 DiT 检查点为 ConvRot INT8、NVFP4 与 W4A8 量化包；FP16 VAE 仍受支持。
+
 ![SeedVR2 标志](../docs/logo.png)
 
 ## 工作流与节点示例
@@ -68,7 +70,7 @@
 
 ![SeedVR2 (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
 
-**`SeedVR2 (Down)Load DiT Model`** 节点是标准 DiT 加载器。它将 DiT 检查点（ConvRot INT8 / NVFP4 量化）加载到计算设备上，并可通过 BlockSwap（`blocks_to_swap` / `swap_io_components`）把部分模型转移到卸载设备，适合低显存系统。其输出类型（`SEEDVR2_DIT`）与 DisTorch2 加载器完全一致，可同样连接到 **`SeedVR2 Video Upscaler`** 节点。
+**`SeedVR2 (Down)Load DiT Model`** 节点是标准 DiT 加载器。它将 DiT 检查点（ConvRot INT8 / NVFP4 / W4A8 量化）加载到计算设备上，并可通过 BlockSwap（`blocks_to_swap` / `swap_io_components`）把部分模型转移到卸载设备，适合低显存系统。其输出类型（`SEEDVR2_DIT`）与 DisTorch2 加载器完全一致，可同样连接到 **`SeedVR2 Video Upscaler`** 节点。
 
 #### 节点参数与设置
 
@@ -157,6 +159,9 @@ https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
 - [SeedVR2 7B 量化基准测试结果](../benchmark/benchmark%20result.md)
 
 ### 本 Fork 技术指南（中文）
+
+> [!NOTE]
+> 下列部分指南撰写于 DiT 的 FP16 / FP8 / GGUF 检查点移除之前。相关格式描述仅作历史记录；FP16 VAE 仍受支持。
 
 - [3B INT8 / NVFP4 模型支持](SEEDVR2_3B_INT8_NVFP4_REGISTRY_GUIDE.md)
 - [INT8 原生推理](SEEDVR2_INT8_NATIVE_OPS_GUIDE.md)
