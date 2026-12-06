@@ -7,6 +7,14 @@
 
 # Changelog
 
+## v1.7.3 — 2026-12-06
+- **Summary:** Removal of unsupported DiT checkpoint formats from the registry and loaders:
+  - **FP16 DiT Checkpoints Removed:** Removed the registry entries and loading paths for `seedvr2_ema_3b_fp16.safetensors`, `seedvr2_ema_7b_fp16.safetensors`, and `seedvr2_ema_7b_sharp_fp16.safetensors`.
+  - **FP8 and GGUF DiT Loading Removed:** Removed the FP8 DiT checkpoint path, together with the GGUF reader/dequantization path and the `gguf` runtime dependency.
+  - **Explicit Loader Guard:** Unsupported DiT checkpoint names now raise a clear load-time error. Supported DiT checkpoints remain ConvRot INT8 / NVFP4 / W4A8 packs.
+  - **FP16 VAE Retained:** `ema_vae_fp16.safetensors` remains registered and remains the default VAE.
+- **Technical Details:** See [v1.7.3 Release Notes](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/releases/tag/v1.7.3) for complete explanation
+
 ## v1.7.2 — 2026-12-04
 - **Summary:** Native torch.compile support for ConvRot W4A8 DiT models under BlockSwap:
   - **W4A8 GEMM as an Opaque Custom Op:** Registered the ConvRot W4A8 linear kernel as `torch.library.custom_op("seedvr2::w4a8_linear")` with a `register_fake` shape/dtype implementation. Dynamo now keeps the GEMM as a single graph node and calls the real CUDA kernel at runtime, instead of tracing into `__dlpack__`/FakeTensor.

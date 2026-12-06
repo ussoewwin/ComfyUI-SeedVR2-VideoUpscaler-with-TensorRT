@@ -7,6 +7,14 @@
 
 # 更新日志
 
+## v1.7.3 — 2026-12-06
+- **摘要：** 从模型注册表与加载器中移除不受支持的 DiT 检查点格式：
+  - **移除 FP16 DiT 检查点：** 移除 `seedvr2_ema_3b_fp16.safetensors`、`seedvr2_ema_7b_fp16.safetensors` 与 `seedvr2_ema_7b_sharp_fp16.safetensors` 的注册项和加载路径。
+  - **移除 FP8 与 GGUF DiT 加载路径：** 移除 FP8 DiT 检查点路径，以及 GGUF reader/dequantization 路径和 `gguf` 运行时依赖。
+  - **加载器显式守卫：** 不支持的 DiT 检查点名称会在加载时抛出明确错误。支持的 DiT 检查点仍为 ConvRot INT8 / NVFP4 / W4A8 量化包。
+  - **保留 FP16 VAE：** `ema_vae_fp16.safetensors` 仍保持注册，且仍为默认 VAE。
+- **技术详情：** 参见 [v1.7.3 发行说明](v1.7.3.md) 获取完整说明
+
 ## v1.7.2 — 2026-12-04
 - **摘要：** ConvRot W4A8 DiT 模型在 BlockSwap 下的原生 torch.compile 支持：
   - **W4A8 GEMM 注册为不透明自定义算子：** 将 ConvRot W4A8 线性核注册为 `torch.library.custom_op("seedvr2::w4a8_linear")`，并提供 `register_fake` 的 shape/dtype 实现。Dynamo 将 GEMM 作为单个图节点保留，运行时调用真实 CUDA 核，不再 trace 进入 `__dlpack__`/FakeTensor。
