@@ -214,7 +214,7 @@ class SeedVR2LoadDiTModelDisTorch2(io.ComfyNode):
                 ),
             ],
             outputs=[
-                io.Custom("SEEDVR2_TRT_DIT").Output(
+                io.Custom("SEEDVR2_DIT").Output(
                     tooltip="DiT model configuration containing model path, device settings, BlockSwap parameters, DisTorch2 placement, and compilation options. Connect to Video Upscaler node."
                 )
             ]

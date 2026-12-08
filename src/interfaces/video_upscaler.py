@@ -70,7 +70,7 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
                         "Output format will match input format."
                     )
                 ),
-                io.Custom("SEEDVR2_TRT_DIT").Input("dit",
+                io.Custom("SEEDVR2_TRT_DIT,SEEDVR2_DIT").Input("dit",
                     tooltip="DiT model configuration from SeedVR2 (Down)Load DiT Model node"
                 ),
                 io.Custom("SEEDVR2_TRT_VAE").Input("vae_encode",

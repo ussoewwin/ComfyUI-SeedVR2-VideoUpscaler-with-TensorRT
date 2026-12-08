@@ -205,7 +205,13 @@ def prepare_model_structure(
     
     is_dit = (model_type == "dit")
     if is_dit:
-        _reject_unsupported_dit_precision(checkpoint_path)
+        # The DisTorch2 loader accepts every precision because its purpose is to host a
+        # model that does not fit in VRAM in system RAM. The plain DiT loaders keep
+        # rejecting FP16/FP8 packs so this fork stays ConvRot INT8 / NVFP4 / W4A8 only.
+        _d2 = getattr(runner, '_dit_distorch2', None)
+        _distorch2_active = bool(isinstance(_d2, dict) and _d2.get('enabled'))
+        if not _distorch2_active:
+            _reject_unsupported_dit_precision(checkpoint_path)
     model_type_upper = "DiT" if is_dit else "VAE"
     model_config = config.dit.model if is_dit else config.vae.model
     
