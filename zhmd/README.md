@@ -30,6 +30,13 @@
 
 ### TensorRT VAE 编码器与解码器节点
 
+> [!WARNING]
+> **每次更换 TensorRT RTX 版本，已构建的引擎全部失效，必须重新构建。**
+> TensorRT 会把 `.rtxplan` 与其构建时的运行时版本绑定，旧版 `tensorrt-rtx` 构建的引擎无法被新版本加载。没有任何自动重建，加载失败时也不会回退到普通 VAE。
+> - 任何 `tensorrt-rtx` 变更之后（手动升级，或被其他节点包改动），用 `SeedVR2 TRT Build TensorRT VAE Engines` 节点或 `scripts/prepare_tensorrt.py` 重新构建全部引擎，然后重启 ComfyUI。
+> - 未重建时的症状：`Could not deserialize TensorRT encoder/decoder: ... .rtxplan`，现在会附带 `validity: INVALID (VERSION_MISMATCH)` 与拒绝该引擎的运行时版本。
+> - 跨 TensorRT RTX 升级沿用旧引擎，属于不受支持的配置。
+
 ![Usage Example - TensorRT VAE Encoder & Decoder Nodes](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/usage_02.png)
 
 **`SeedVR2 TRT Load TensorRT VAE Encoder`** 与 **`SeedVR2 TRT Load TensorRT VAE Decoder`** 节点提供两个选择器：**`engine_frames`**（引擎帧长规格；`auto` = 使用可用的最大引擎）与 **`engine_tile`**（空间分块；`auto` / `256` / `512` / `768` / `1024`）。`auto` 按 1024 → 768 → 512 → 256 的顺序选择可用的最大分块引擎（编码器与解码器相同）；选择 `256`、`512`、`768` 或 `1024` 时将严格限定为该分块的引擎——若对应分块的引擎不存在，节点会直接报错，而不会静默回退到其他分块。
@@ -43,6 +50,8 @@
 **`SeedVR2 TRT Build TensorRT VAE Engines`** 节点允许用户在 ComfyUI 中直接按需显式构建专用的 TensorRT RTX VAE 引擎（`.rtxplan`）。该节点在后台调用 GPU 追踪（`tools/cloud_export_gpu.py`）与 TensorRT 编译（`tools/cloud_build_engine.py`）。
 
 构建完成的引擎会自动保存至 `tensorrt_backend/artifacts/` 目录中。重启 ComfyUI 后，TensorRT VAE 解码器加载节点的 `engine_frames` 下拉菜单中将自动出现新构建的帧长规格。
+
+`tensorrt-rtx` 版本变更后必须重新构建：引擎无法跨运行时版本通用（见上方警告）。
 
 #### 节点参数与设置详解
 

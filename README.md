@@ -56,6 +56,13 @@ Fork node IDs and socket types use the `SeedVR2TRT` namespace, so the upstream S
 
 ### TensorRT VAE Encoder & Decoder Nodes
 
+> [!WARNING]
+> **Every TensorRT RTX version change invalidates the engines you already built. Rebuild them, every time.**
+> TensorRT serializes an `.rtxplan` against the runtime build that produced it, so an engine built by an older `tensorrt-rtx` cannot be loaded by a newer one. Nothing rebuilds automatically, and the loader never falls back to the plain VAE.
+> - After any change to `tensorrt-rtx` (a manual upgrade, or another node pack that changes it), rebuild every engine with the `SeedVR2 TRT Build TensorRT VAE Engines` node or `scripts/prepare_tensorrt.py`, then restart ComfyUI.
+> - Symptom when skipped: `Could not deserialize TensorRT encoder/decoder: ... .rtxplan`, now reported with `validity: INVALID (VERSION_MISMATCH)` and the runtime version that rejects the engine.
+> - Keeping engines across a TensorRT RTX upgrade is not a supported configuration.
+
 ![Usage Example - TensorRT VAE Encoder & Decoder Nodes](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/usage_02.png)
 
 The **`SeedVR2 TRT Load TensorRT VAE Encoder`** and **`SeedVR2 TRT Load TensorRT VAE Decoder`** nodes provide two selectors: **`engine_frames`** (engine frame size; `auto` = largest available) and **`engine_tile`** (spatial tile; `auto` / `256` / `512` / `768` / `1024`). `auto` selects the largest available tile in the order 1024 → 768 → 512 → 256 for both the Encoder and the Decoder, while `256` / `512` / `768` / `1024` strictly restrict the engine to that tile — if no engine exists for the selected tile, the node raises an explicit error instead of silently falling back.
@@ -69,6 +76,8 @@ The **`SeedVR2 TRT Load TensorRT VAE Encoder`** and **`SeedVR2 TRT Load TensorRT
 The **`SeedVR2 TRT Build TensorRT VAE Engines`** node builds dedicated TensorRT RTX VAE engines (`.rtxplan`) on demand directly within ComfyUI by running GPU tracing (`tools/cloud_export_gpu.py`) and TensorRT compilation (`tools/cloud_build_engine.py`).
 
 Built engines land in `tensorrt_backend/artifacts/` and automatically populate the `engine_frames` dropdown in the TensorRT VAE Decoder loader upon restarting ComfyUI.
+
+Rebuilding is mandatory after a `tensorrt-rtx` version change: the engines are not portable between runtime versions (see the warning above).
 
 #### Node Parameters & Settings
 
