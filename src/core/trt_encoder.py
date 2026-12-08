@@ -101,7 +101,11 @@ def _engine(frames: int, vae: torch.nn.Module | None = None, dit_model: str | No
     runtime = trt.Runtime(trt.Logger(trt.Logger.WARNING))
     engine = runtime.deserialize_cuda_engine(path.read_bytes())
     if engine is None:
-        raise RuntimeError(f"Could not deserialize TensorRT encoder: {path}")
+        from .trt_diagnostics import describe_engine_failure
+        raise RuntimeError(
+            f"Could not deserialize TensorRT encoder: {path}\n"
+            f"{describe_engine_failure(trt, runtime, path, 'encoder')}"
+        )
 
     context = engine.create_execution_context()
     if context is None:
