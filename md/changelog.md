@@ -7,6 +7,16 @@
 
 # Changelog
 
+## v1.7.4 — 2026-12-08
+- **Summary:** Fork node IDs are namespaced and the fork can coexist with the upstream SeedVR2 pack in a limited scope:
+  - **Node IDs and Custom Types Namespaced:** The nine fork node IDs moved to `SeedVR2TRT...`, and the custom types moved to `SEEDVR2_TRT_DIT`, `SEEDVR2_TRT_VAE` and `SEEDVR2_TRT_TORCH_COMPILE_ARGS`. The upstream pack keeps its own four node IDs, so installing both packs no longer overwrites one entry in `NODE_CLASS_MAPPINGS` with the other.
+  - **DisTorch2 Output Feeds the Upstream Upscaler:** The DisTorch2 DiT loader now emits the upstream `SEEDVR2_DIT` type, so its configuration dict connects to the upstream `SeedVR2 Video Upscaler` node.
+  - **Existing TRT Graphs Keep Their Connections:** The fork Upscaler accepts both `SEEDVR2_TRT_DIT` and `SEEDVR2_DIT` on its `dit` input, so TRT-only graphs are unchanged.
+  - **DisTorch2 Accepts FP16 DiT Checkpoints:** The DisTorch2 loader lists unregistered `.safetensors` files under the SEEDVR2 model folder and no longer rejects FP16 DiT packs. The plain DiT loaders still accept ConvRot INT8 / NVFP4 / W4A8 only.
+  - **Partial Coexistence Only:** TensorRT VAE encode and decode stay exclusive to the fork Upscaler, because the upstream Upscaler has no TensorRT VAE path. A mixed graph can drive the upstream Upscaler from the fork DisTorch2 loader with a standard VAE, but cannot use the TensorRT VAE engines.
+- **Issue:** See [#3](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/issues/3) for the reported incompatibility
+- **Technical Details:** See [v1.7.4 Release Notes](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/releases/tag/v1.7.4) for complete explanation
+
 ## v1.7.3 — 2026-12-06
 - **Summary:** Removal of unsupported DiT checkpoint formats from the registry and loaders:
   - **FP16 DiT Checkpoints Removed:** Removed the registry entries and loading paths for `seedvr2_ema_3b_fp16.safetensors`, `seedvr2_ema_7b_fp16.safetensors`, and `seedvr2_ema_7b_sharp_fp16.safetensors`.

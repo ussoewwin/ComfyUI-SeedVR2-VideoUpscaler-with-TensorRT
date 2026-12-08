@@ -7,6 +7,16 @@
 
 # 更新日志
 
+## v1.7.4 — 2026-12-08
+- **摘要：** 节点 ID 完成命名空间化，本分支与上游 SeedVR2 包在有限范围内可共存：
+  - **节点 ID 与自定义类型命名空间化：** 本分支的 9 个节点 ID 迁移到 `SeedVR2TRT...`，自定义类型迁移到 `SEEDVR2_TRT_DIT`、`SEEDVR2_TRT_VAE` 与 `SEEDVR2_TRT_TORCH_COMPILE_ARGS`。上游包保留其 4 个节点 ID，两个包同时安装时不再互相覆盖 `NODE_CLASS_MAPPINGS` 中的条目。
+  - **DisTorch2 输出可接入上游 Upscaler：** DisTorch2 DiT 加载器的输出改为上游的 `SEEDVR2_DIT` 类型，配置字典可直接连到上游 `SeedVR2 Video Upscaler` 节点。
+  - **既有 TRT 图连接不变：** 本分支 Upscaler 的 `dit` 输入同时接受 `SEEDVR2_TRT_DIT` 与 `SEEDVR2_DIT`，仅用 TRT 节点的既有工作流连接保持不变。
+  - **DisTorch2 接受 FP16 DiT 检查点：** DisTorch2 加载器会列出 SEEDVR2 模型目录下未注册的 `.safetensors`，且不再拒绝 FP16 DiT 量化包。普通 DiT 加载器仍只接受 ConvRot INT8 / NVFP4 / W4A8。
+  - **仅为部分共存：** TensorRT VAE 的编码与解码仍专属于本分支 Upscaler，上游 Upscaler 没有 TensorRT VAE 路径。混合图可以用本分支 DisTorch2 加载器驱动上游 Upscaler 并搭配标准 VAE，但无法使用 TensorRT VAE 引擎。
+- **相关议题：** 参见 [#3](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/issues/3) 了解所报告的兼容性问题
+- **技术详情：** 参见 [v1.7.4 发行说明](v1.7.4.md) 获取完整说明
+
 ## v1.7.3 — 2026-12-06
 - **摘要：** 从模型注册表与加载器中移除不受支持的 DiT 检查点格式：
   - **移除 FP16 DiT 检查点：** 移除 `seedvr2_ema_3b_fp16.safetensors`、`seedvr2_ema_7b_fp16.safetensors` 与 `seedvr2_ema_7b_sharp_fp16.safetensors` 的注册项和加载路径。
