@@ -39,7 +39,7 @@ Official release of [SeedVR2](https://github.com/ByteDance-Seed/SeedVR) for Comf
 
 This repository is a fork of the official repository ([https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler)), created under the Apache 2.0 license. It independently implements support for ConvRot INT8, ConvRot W4A8, and NVFP4 quantized models, along with VRAM-saving features.
 
-This fork does not support FP16, FP8, or GGUF DiT checkpoints. Supported DiT checkpoints are the ConvRot INT8, NVFP4, and W4A8 packs; the FP16 VAE remains supported.
+FP8 and GGUF DiT checkpoints are not supported. FP16 DiT checkpoints load through the DisTorch2 loader only; the standard DiT loader accepts the ConvRot INT8, NVFP4, and W4A8 packs. The FP16 VAE remains supported.
 
 Fork node IDs and socket types use the `SeedVR2TRT` namespace, so the upstream SeedVR2 node pack can coexist in the same ComfyUI installation. Workflows created with the previous fork IDs must be migrated to the new `SeedVR2TRT...` IDs.
 
@@ -98,7 +98,7 @@ Built engines land in `tensorrt_backend/artifacts/` and automatically populate t
 
 ![SeedVR2 TRT (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
 
-The **`SeedVR2 TRT (Down)Load DiT Model`** node is the standard DiT loader. It loads the DiT checkpoint (ConvRot INT8 / NVFP4 / W4A8 quantized) onto the compute device, with BlockSwap (`blocks_to_swap` / `swap_io_components`) available to move parts of the model to an offload device for low-VRAM systems. Its output type is `SEEDVR2_TRT_DIT`, identical to the DisTorch2 loader, so it connects to the **`SeedVR2 TRT Video Upscaler`** node the same way.
+The **`SeedVR2 TRT (Down)Load DiT Model`** node is the standard DiT loader. It loads the DiT checkpoint (ConvRot INT8 / NVFP4 / W4A8 quantized) onto the compute device, with BlockSwap (`blocks_to_swap` / `swap_io_components`) available to move parts of the model to an offload device for low-VRAM systems. Its output type is `SEEDVR2_TRT_DIT`. The DisTorch2 loader emits `SEEDVR2_DIT` instead, and both this pack's Upscaler and the upstream `SeedVR2 Video Upscaler` accept it.
 
 #### Node Parameters & Settings
 
@@ -118,7 +118,7 @@ The **`SeedVR2 TRT (Down)Load DiT Model`** node is the standard DiT loader. It l
 
 ![SeedVR2 TRT (Down)Load DiT Model with Distorch2 Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/distorch2.png)
 
-The **`SeedVR2 TRT (Down)Load DiT Model with Distorch2`** node hosts the entire (quantized) DiT in system RAM and streams it to the compute device during denoising, using the vendored DisTorch2 backend (from `ComfyUI-MultiGPU` / `pollockjj`, GPL-3.0). It keeps the same DiT output type (`SEEDVR2_TRT_DIT`) as the standard loader, so it connects to the **`SeedVR2 TRT Video Upscaler`** node identically.
+The **`SeedVR2 TRT (Down)Load DiT Model with Distorch2`** node hosts the entire (quantized) DiT in system RAM and streams it to the compute device during denoising, using the vendored DisTorch2 backend (from `ComfyUI-MultiGPU` / `pollockjj`, GPL-3.0). It emits the upstream `SEEDVR2_DIT` type, so its config dict connects both to this pack's **`SeedVR2 TRT Video Upscaler`** and to the upstream **`SeedVR2 Video Upscaler`**. This is also the only loader that accepts FP16 DiT checkpoints; the standard loader stays on ConvRot INT8 / NVFP4 / W4A8.
 
 #### Node Parameters & Settings
 
@@ -146,7 +146,7 @@ The **`SeedVR2 TRT Video Upscaler`** node is the core execution node that orches
 
 - **Inputs**:
   - **`image`**: Input video frames as an image batch (RGB or RGBA). Output format matches input.
-  - **`dit`**: DiT model configuration (`SEEDVR2_TRT_DIT`) from either the standard or DisTorch2 DiT loader node.
+  - **`dit`**: DiT model configuration from either loader (`SEEDVR2_TRT_DIT` from the standard loader, `SEEDVR2_DIT` from the DisTorch2 loader or the upstream loader).
   - **`vae_encode`** *(Optional)*: TensorRT VAE encoder configuration (`SEEDVR2_TRT_VAE`).
   - **`vae_decode`** *(Optional)*: TensorRT VAE decoder configuration (`SEEDVR2_TRT_VAE`).
 
@@ -190,7 +190,7 @@ https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
 ### Technical Guides (This Fork)
 
 > [!NOTE]
-> Some guides below mention FP16, FP8, or GGUF DiT checkpoints. Those checkpoint formats are unsupported. The FP16 VAE remains supported.
+> Some guides below mention FP8 or GGUF DiT checkpoints. Those checkpoint formats are unsupported. FP16 DiT checkpoints load through the DisTorch2 loader only. The FP16 VAE remains supported.
 
 - [3B INT8 / NVFP4 Model Registry Guide](md/SEEDVR2_3B_INT8_NVFP4_REGISTRY_GUIDE.md)
 - [INT8 Native Ops Inference Guide](md/SEEDVR2_INT8_NATIVE_OPS_GUIDE.md)

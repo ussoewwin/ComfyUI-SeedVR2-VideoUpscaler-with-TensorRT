@@ -13,7 +13,7 @@
 
 本仓库是官方仓库（[https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler)）的 Fork，基于 Apache 2.0 许可证创建。独立实现了 ConvRot INT8、ConvRot W4A8 与 NVFP4 量化模型支持，以及显存（VRAM）节省功能。
 
-本 Fork 不支持 FP16、FP8 或 GGUF DiT 检查点。支持的 DiT 检查点为 ConvRot INT8、NVFP4 与 W4A8 量化包；FP16 VAE 仍受支持。
+本 Fork 不支持 FP8 或 GGUF DiT 检查点。FP16 DiT 检查点仅可通过 DisTorch2 加载器加载；标准 DiT 加载器仅接受 ConvRot INT8、NVFP4 与 W4A8 量化包。FP16 VAE 仍受支持。
 
 本 Fork 的节点 ID 与 socket 类型使用 `SeedVR2TRT` 命名空间，因此上游 SeedVR2 节点包可以在同一 ComfyUI 中共存。使用旧 Fork ID 的工作流需要迁移到新的 `SeedVR2TRT...` ID。
 
@@ -72,7 +72,7 @@
 
 ![SeedVR2 TRT (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
 
-**`SeedVR2 TRT (Down)Load DiT Model`** 节点是标准 DiT 加载器。它将 DiT 检查点（ConvRot INT8 / NVFP4 / W4A8 量化）加载到计算设备上，并可通过 BlockSwap（`blocks_to_swap` / `swap_io_components`）把部分模型转移到卸载设备，适合低显存系统。其输出类型（`SEEDVR2_TRT_DIT`）与 DisTorch2 加载器完全一致，可同样连接到 **`SeedVR2 TRT Video Upscaler`** 节点。
+**`SeedVR2 TRT (Down)Load DiT Model`** 节点是标准 DiT 加载器。它将 DiT 检查点（ConvRot INT8 / NVFP4 / W4A8 量化）加载到计算设备上，并可通过 BlockSwap（`blocks_to_swap` / `swap_io_components`）把部分模型转移到卸载设备，适合低显存系统。其输出类型为 `SEEDVR2_TRT_DIT`。DisTorch2 加载器改为输出 `SEEDVR2_DIT`，本分支 Upscaler 与上游 `SeedVR2 Video Upscaler` 均可接收。
 
 #### 节点参数与设置
 
@@ -92,7 +92,7 @@
 
 ![SeedVR2 TRT (Down)Load DiT Model with Distorch2 节点](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/distorch2.png)
 
-**`SeedVR2 TRT (Down)Load DiT Model with Distorch2`** 节点将整个（量化）DiT 常驻于系统内存，并在去噪时按需流式传输到计算设备，使用内置的 DisTorch2 后端（来自 `ComfyUI-MultiGPU` / `pollockjj`，GPL-3.0）。其 DiT 输出类型（`SEEDVR2_TRT_DIT`）与标准加载器完全一致，因此可同样连接到 **`SeedVR2 TRT Video Upscaler`** 节点。
+**`SeedVR2 TRT (Down)Load DiT Model with Distorch2`** 节点将整个（量化）DiT 常驻于系统内存，并在去噪时按需流式传输到计算设备，使用内置的 DisTorch2 后端（来自 `ComfyUI-MultiGPU` / `pollockjj`，GPL-3.0）。其输出类型为上游的 `SEEDVR2_DIT`，配置字典既可连接到本分支 **`SeedVR2 TRT Video Upscaler`**，也可连接到上游 **`SeedVR2 Video Upscaler`**。它也是唯一接受 FP16 DiT 检查点的加载器；标准加载器仍限于 ConvRot INT8 / NVFP4 / W4A8。
 
 #### 节点参数与设置
 
@@ -120,7 +120,7 @@
 
 - **输入 (Inputs)**：
   - **`image`**：作为图像批次输入的视频帧（支持 RGB 或 RGBA）。输出格式与输入一致。
-  - **`dit`**：来自标准加载器或 DisTorch2 DiT 加载器节点的 DiT 模型配置（`SEEDVR2_TRT_DIT`）。
+  - **`dit`**：来自任一加载器的 DiT 模型配置（标准加载器为 `SEEDVR2_TRT_DIT`，DisTorch2 加载器或上游加载器为 `SEEDVR2_DIT`）。
   - **`vae_encode`** *(可选)*：TensorRT VAE 编码器配置（`SEEDVR2_TRT_VAE`）。
   - **`vae_decode`** *(可选)*：TensorRT VAE 解码器配置（`SEEDVR2_TRT_VAE`）。
 
@@ -163,7 +163,7 @@ https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
 ### 本 Fork 技术指南（中文）
 
 > [!NOTE]
-> 下列部分指南提及 FP16、FP8 或 GGUF DiT 检查点。这些检查点格式不受支持。FP16 VAE 仍受支持。
+> 下列部分指南提及 FP8 或 GGUF DiT 检查点。这些检查点格式不受支持。FP16 DiT 检查点仅可通过 DisTorch2 加载器加载。FP16 VAE 仍受支持。
 
 - [3B INT8 / NVFP4 模型支持](SEEDVR2_3B_INT8_NVFP4_REGISTRY_GUIDE.md)
 - [INT8 原生推理](SEEDVR2_INT8_NATIVE_OPS_GUIDE.md)
