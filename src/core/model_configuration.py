@@ -911,6 +911,12 @@ def configure_runner(
         base_cache_dir, debug
     )
     
+    # Carry the DisTorch2 loader intent onto the runner before any model structure is
+    # created: prepare_model_structure decides the FP16/FP8 precision gate from it.
+    # Entry points without a DisTorch2 loader leave the key unset, so this is None and
+    # the gate behaves exactly as before.
+    runner._dit_distorch2 = ctx.get('_dit_distorch2')
+
     # Phase 3: Configure runner settings
     _configure_runner_settings(
         runner, ctx,

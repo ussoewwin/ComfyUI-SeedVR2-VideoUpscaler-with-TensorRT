@@ -518,6 +518,12 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
             )
             ctx['safe_padding'] = safe_padding
             ctx['alignment_mode'] = alignment_mode
+            # The DisTorch2 loader accepts every precision (its purpose is to host a
+            # model that does not fit in VRAM in system RAM), while the plain DiT
+            # loaders stay ConvRot INT8 / NVFP4 / W4A8 only. That intent has to be on
+            # the runner before any model structure is created, because
+            # prepare_model_structure decides the precision gate then.
+            ctx['_dit_distorch2'] = dit.get("distorch2")
 
             # Prepare runner with model state management and global cache
             runner, cache_context = prepare_runner(

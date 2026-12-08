@@ -19,7 +19,7 @@ from comfy_api.latest import io
 from comfy_execution.utils import get_executing_context
 from typing import Dict, Any, Tuple
 
-from ..utils.model_registry import get_available_dit_models, DEFAULT_DIT
+from ..utils.model_registry import get_available_distorch2_dit_models, DEFAULT_DIT
 from ..optimization.memory_manager import get_device_list
 
 logger = logging.getLogger("SeedVR2.DiTorch2")
@@ -82,7 +82,7 @@ class SeedVR2LoadDiTModelDisTorch2(io.ComfyNode):
     @classmethod
     def define_schema(cls) -> io.Schema:
         devices = get_device_list()
-        dit_models = get_available_dit_models()
+        dit_models = get_available_distorch2_dit_models()
 
         return io.Schema(
             node_id="SeedVR2TRTLoadDiTModelDisTorch2",

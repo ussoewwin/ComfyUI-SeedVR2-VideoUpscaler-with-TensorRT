@@ -140,6 +140,29 @@ def get_available_dit_models() -> List[str]:
     
     return model_list
 
+
+def get_available_distorch2_dit_models() -> List[str]:
+    """DiT models the DisTorch2 loader can open: the plain list plus the checkpoints
+    the plain loaders hide by precision.
+
+    The plain DiT loaders stay ConvRot INT8 / NVFP4 / W4A8 only, so they drop names
+    matching ``_is_unsupported_precision``. The DisTorch2 loader is the opposite
+    case: its purpose is to host a model that does not fit in VRAM in system RAM, so
+    an FP16 checkpoint is a normal input there. Registry entries keep their own
+    placement, which keeps the VAE out of the DiT list.
+    """
+    model_list = get_available_dit_models()
+
+    try:
+        for filename in sorted(get_all_model_files()):
+            if filename in MODEL_REGISTRY or filename in model_list:
+                continue
+            model_list.append(filename)
+    except:
+        pass
+
+    return model_list
+
 def get_available_vae_models() -> List[str]:
     """Get all available VAE models from the registry"""
     model_list = get_default_models("vae")
