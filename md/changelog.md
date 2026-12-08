@@ -7,6 +7,15 @@
 
 # Changelog
 
+## v1.7.5 — 2026-12-08
+- **Summary:** A TensorRT engine that fails to load now reports why, instead of a bare path:
+  - **Runtime validity in the error:** when `deserialize_cuda_engine()` returns `None`, the VAE encoder and decoder print the `tensorrt-rtx` runtime version, the engine path and size, and the runtime's own validity flags (`VERSION_MISMATCH`, `UNSUPPORTED_CC`, `OLD_CUDA_DRIVER`, `OLD_CUDA_RUNTIME`, `INSUFFICIENT_GPU_MEMORY`, `MALFORMED_ENGINE`, `CUDA_ERROR`).
+  - **Cause and fix stated in the message:** the text names a runtime-version mismatch as the cause and the rebuild step as the fix (`SeedVR2 TRT Build TensorRT VAE Engines` node or `scripts/prepare_tensorrt.py`, then restart ComfyUI).
+  - **Header-only diagnosis:** the validity check reads the 64-byte engine header through `Runtime.get_engine_validity`, so it costs nothing beyond a small file read; when the runtime does not expose that API the message stays as before.
+  - **Load path unchanged:** the loader still raises `RuntimeError` on failure and still never falls back to the plain VAE.
+- **Issue:** See [#5](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/issues/5) for the reported deserialization failure
+- **Technical Details:** See [v1.7.5 Release Notes](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/releases/tag/v1.7.5) for complete explanation
+
 ## v1.7.4 — 2026-12-08
 - **Summary:** Fork node IDs are namespaced and the fork can coexist with the upstream SeedVR2 pack in a limited scope:
   - **Node IDs and Custom Types Namespaced:** The nine fork node IDs moved to `SeedVR2TRT...`, and the custom types moved to `SEEDVR2_TRT_DIT`, `SEEDVR2_TRT_VAE` and `SEEDVR2_TRT_TORCH_COMPILE_ARGS`. The upstream pack keeps its own four node IDs, so installing both packs no longer overwrites one entry in `NODE_CLASS_MAPPINGS` with the other.

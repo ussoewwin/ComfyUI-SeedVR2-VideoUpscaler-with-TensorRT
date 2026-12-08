@@ -7,6 +7,15 @@
 
 # 更新日志
 
+## v1.7.5 — 2026-12-08
+- **摘要：** 无法加载 TensorRT 引擎时，现在会说明原因，而不再只给出一个路径：
+  - **错误中附带运行时有效性：** 当 `deserialize_cuda_engine()` 返回 `None` 时，VAE 编码器与解码器会输出 `tensorrt-rtx` 运行时版本、引擎路径与尺寸，以及运行时自身的有效性标志（`VERSION_MISMATCH`、`UNSUPPORTED_CC`、`OLD_CUDA_DRIVER`、`OLD_CUDA_RUNTIME`、`INSUFFICIENT_GPU_MEMORY`、`MALFORMED_ENGINE`、`CUDA_ERROR`）。
+  - **消息中写明原因与处置：** 文本指出运行时版本不一致为原因，并给出重建步骤（`SeedVR2 TRT Build TensorRT VAE Engines` 节点或 `scripts/prepare_tensorrt.py`，然后重启 ComfyUI）。
+  - **仅读文件头进行诊断：** 有效性检查通过 `Runtime.get_engine_validity` 只读取 64 字节引擎头部，除一次小文件读取外没有额外开销；运行时不提供该接口时，消息保持原样。
+  - **加载路径不变：** 失败时仍抛出 `RuntimeError`，仍不会回退到普通 VAE。
+- **相关议题：** 参见 [#5](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/issues/5) 了解所报告的引擎反序列化失败
+- **技术详情：** 参见 [v1.7.5 发行说明](v1.7.5.md) 获取完整说明
+
 ## v1.7.4 — 2026-12-08
 - **摘要：** 节点 ID 完成命名空间化，本分支与上游 SeedVR2 包在有限范围内可共存：
   - **节点 ID 与自定义类型命名空间化：** 本分支的 9 个节点 ID 迁移到 `SeedVR2TRT...`，自定义类型迁移到 `SEEDVR2_TRT_DIT`、`SEEDVR2_TRT_VAE` 与 `SEEDVR2_TRT_TORCH_COMPILE_ARGS`。上游包保留其 4 个节点 ID，两个包同时安装时不再互相覆盖 `NODE_CLASS_MAPPINGS` 中的条目。
