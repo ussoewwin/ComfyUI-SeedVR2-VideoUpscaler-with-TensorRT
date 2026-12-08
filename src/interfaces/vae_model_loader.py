@@ -31,8 +31,8 @@ class SeedVR2LoadVAEModel(io.ComfyNode):
         vae_models = get_available_vae_models()
         
         return io.Schema(
-            node_id="SeedVR2LoadVAEModel",
-            display_name="SeedVR2 (Down)Load VAE Model",
+            node_id="SeedVR2TRTLoadVAEModel",
+            display_name="SeedVR2 TRT (Down)Load VAE Model",
             category="SEEDVR2",
             description=(
                 "Load and configure SeedVR2 VAE (Variational Autoencoder) for encoding/decoding video frames to/from latent space. "
@@ -146,7 +146,7 @@ class SeedVR2LoadVAEModel(io.ComfyNode):
                         "Requires offload_device to be set."
                     )
                 ),
-                io.Custom("TORCH_COMPILE_ARGS").Input("torch_compile_args",
+                io.Custom("SEEDVR2_TRT_TORCH_COMPILE_ARGS").Input("torch_compile_args",
                     optional=True,
                     tooltip=(
                         "Optional torch.compile optimization settings from SeedVR2 Torch Compile Settings node.\n"
@@ -155,7 +155,7 @@ class SeedVR2LoadVAEModel(io.ComfyNode):
                 ),
             ],
             outputs=[
-                io.Custom("SEEDVR2_VAE").Output(
+                io.Custom("SEEDVR2_TRT_VAE").Output(
                     tooltip="VAE model configuration containing model path, device settings, tiling parameters, and compilation options. Connect to Video Upscaler node."
                 )
             ]

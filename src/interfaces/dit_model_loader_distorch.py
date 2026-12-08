@@ -85,8 +85,8 @@ class SeedVR2LoadDiTModelDisTorch2(io.ComfyNode):
         dit_models = get_available_dit_models()
 
         return io.Schema(
-            node_id="SeedVR2LoadDiTModelDisTorch2",
-        display_name="SeedVR2 (Down)Load DiT Model with Distorch2",
+            node_id="SeedVR2TRTLoadDiTModelDisTorch2",
+        display_name="SeedVR2 TRT (Down)Load DiT Model with Distorch2",
             category="SEEDVR2",
             description=(
                 "Load and configure SeedVR2 DiT (Diffusion Transformer) model for video upscaling, "
@@ -128,7 +128,7 @@ class SeedVR2LoadDiTModelDisTorch2(io.ComfyNode):
                         "Flash Attention and SageAttention provide speedup through optimized CUDA kernels on compatible GPUs."
                     )
                 ),
-                io.Custom("TORCH_COMPILE_ARGS").Input("torch_compile_args",
+                io.Custom("SEEDVR2_TRT_TORCH_COMPILE_ARGS").Input("torch_compile_args",
                     optional=True,
                     tooltip=(
                         "Optional torch.compile optimization settings from SeedVR2 Torch Compile Settings node.\n"
@@ -214,7 +214,7 @@ class SeedVR2LoadDiTModelDisTorch2(io.ComfyNode):
                 ),
             ],
             outputs=[
-                io.Custom("SEEDVR2_DIT").Output(
+                io.Custom("SEEDVR2_TRT_DIT").Output(
                     tooltip="DiT model configuration containing model path, device settings, BlockSwap parameters, DisTorch2 placement, and compilation options. Connect to Video Upscaler node."
                 )
             ]

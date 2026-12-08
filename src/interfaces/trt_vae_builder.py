@@ -73,8 +73,8 @@ class SeedVR2BuildTensorRTVAE(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         vae_models = get_available_vae_models()
         return io.Schema(
-            node_id="SeedVR2BuildTensorRTVAE",
-            display_name="SeedVR2 Build TensorRT VAE Engines",
+            node_id="SeedVR2TRTBuildVAE",
+            display_name="SeedVR2 TRT Build TensorRT VAE Engines",
             category="SEEDVR2",
             description=(
                 "Builds dedicated TensorRT VAE engines (encoder + decoder) for a chosen "

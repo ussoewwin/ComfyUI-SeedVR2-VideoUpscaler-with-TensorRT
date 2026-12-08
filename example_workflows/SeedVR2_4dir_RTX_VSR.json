@@ -100,7 +100,7 @@
     },
     {
       "id": 4,
-      "type": "SeedVR2LoadDiTModelDisTorch2",
+      "type": "SeedVR2TRTLoadDiTModelDisTorch2",
       "pos": [-1160, -340],
       "size": [380, 310],
       "flags": {},
@@ -110,19 +110,19 @@
         {
           "name": "torch_compile_args",
           "shape": 7,
-          "type": "TORCH_COMPILE_ARGS",
+          "type": "SEEDVR2_TRT_TORCH_COMPILE_ARGS",
           "link": null
         }
       ],
       "outputs": [
         {
-          "name": "SEEDVR2_DIT",
-          "type": "SEEDVR2_DIT",
+          "name": "SEEDVR2_TRT_DIT",
+          "type": "SEEDVR2_TRT_DIT",
           "links": [2, 3, 4, 5]
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2LoadDiTModelDisTorch2"
+        "Node name for S&R": "SeedVR2TRTLoadDiTModelDisTorch2"
       },
       "widgets_values": [
         "seedvr2_7b_convrot_int8.safetensors",
@@ -153,7 +153,7 @@
     },
     {
       "id": 5,
-      "type": "SeedVR2LoadVAEModel",
+      "type": "SeedVR2TRTLoadVAEModel",
       "pos": [-740, -340],
       "size": [320, 366],
       "flags": {},
@@ -163,19 +163,19 @@
         {
           "name": "torch_compile_args",
           "shape": 7,
-          "type": "TORCH_COMPILE_ARGS",
+          "type": "SEEDVR2_TRT_TORCH_COMPILE_ARGS",
           "link": null
         }
       ],
       "outputs": [
         {
-          "name": "SEEDVR2_VAE",
-          "type": "SEEDVR2_VAE",
+          "name": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "links": [6, 7, 8, 9, 40, 41, 42, 43]
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2LoadVAEModel"
+        "Node name for S&R": "SeedVR2TRTLoadVAEModel"
       },
       "widgets_values": [
         "ema_vae_fp16.safetensors",
@@ -208,7 +208,7 @@
     },
     {
       "id": 10,
-      "type": "SeedVR2VideoUpscaler",
+      "type": "SeedVR2TRTVideoUpscaler",
       "pos": [-280, -340],
       "size": [340, 490],
       "flags": {},
@@ -223,19 +223,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_DIT",
+          "type": "SEEDVR2_TRT_DIT",
           "link": 2
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 6
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 40
         },
         {
@@ -263,7 +263,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2VideoUpscaler"
+        "Node name for S&R": "SeedVR2TRTVideoUpscaler"
       },
       "widgets_values": [
         42,
@@ -338,7 +338,7 @@
     },
     {
       "id": 12,
-      "type": "SeedVR2VideoUpscaler",
+      "type": "SeedVR2TRTVideoUpscaler",
       "pos": [-280, 200],
       "size": [340, 490],
       "flags": {},
@@ -353,19 +353,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_DIT",
+          "type": "SEEDVR2_TRT_DIT",
           "link": 3
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 7
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 41
         },
         {
@@ -393,7 +393,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2VideoUpscaler"
+        "Node name for S&R": "SeedVR2TRTVideoUpscaler"
       },
       "widgets_values": [
         42,
@@ -500,7 +500,7 @@
     },
     {
       "id": 15,
-      "type": "SeedVR2VideoUpscaler",
+      "type": "SeedVR2TRTVideoUpscaler",
       "pos": [-280, 740],
       "size": [340, 490],
       "flags": {},
@@ -515,19 +515,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_DIT",
+          "type": "SEEDVR2_TRT_DIT",
           "link": 4
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 8
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 42
         },
         {
@@ -555,7 +555,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2VideoUpscaler"
+        "Node name for S&R": "SeedVR2TRTVideoUpscaler"
       },
       "widgets_values": [
         42,
@@ -662,7 +662,7 @@
     },
     {
       "id": 18,
-      "type": "SeedVR2VideoUpscaler",
+      "type": "SeedVR2TRTVideoUpscaler",
       "pos": [-280, 1280],
       "size": [340, 490],
       "flags": {},
@@ -677,19 +677,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_DIT",
+          "type": "SEEDVR2_TRT_DIT",
           "link": 5
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 9
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 43
         },
         {
@@ -717,7 +717,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2VideoUpscaler"
+        "Node name for S&R": "SeedVR2TRTVideoUpscaler"
       },
       "widgets_values": [
         42,
@@ -1058,14 +1058,14 @@
   ],
   "links": [
     [1, 1, 0, 10, 0, "IMAGE"],
-    [2, 4, 0, 10, 1, "SEEDVR2_DIT"],
-    [3, 4, 0, 12, 1, "SEEDVR2_DIT"],
-    [4, 4, 0, 15, 1, "SEEDVR2_DIT"],
-    [5, 4, 0, 18, 1, "SEEDVR2_DIT"],
-    [6, 5, 0, 10, 2, "SEEDVR2_VAE"],
-    [7, 5, 0, 12, 2, "SEEDVR2_VAE"],
-    [8, 5, 0, 15, 2, "SEEDVR2_VAE"],
-    [9, 5, 0, 18, 2, "SEEDVR2_VAE"],
+    [2, 4, 0, 10, 1, "SEEDVR2_TRT_DIT"],
+    [3, 4, 0, 12, 1, "SEEDVR2_TRT_DIT"],
+    [4, 4, 0, 15, 1, "SEEDVR2_TRT_DIT"],
+    [5, 4, 0, 18, 1, "SEEDVR2_TRT_DIT"],
+    [6, 5, 0, 10, 2, "SEEDVR2_TRT_VAE"],
+    [7, 5, 0, 12, 2, "SEEDVR2_TRT_VAE"],
+    [8, 5, 0, 15, 2, "SEEDVR2_TRT_VAE"],
+    [9, 5, 0, 18, 2, "SEEDVR2_TRT_VAE"],
     [10, 1, 0, 11, 0, "IMAGE"],
     [11, 1, 0, 14, 0, "IMAGE"],
     [12, 1, 0, 17, 0, "IMAGE"],
@@ -1095,10 +1095,10 @@
     [36, 23, 0, 24, 0, "IMAGE"],
     [37, 24, 0, 25, 0, "IMAGE"],
     [38, 24, 0, 26, 1, "IMAGE"],
-    [40, 5, 0, 10, 3, "SEEDVR2_VAE"],
-    [41, 5, 0, 12, 3, "SEEDVR2_VAE"],
-    [42, 5, 0, 15, 3, "SEEDVR2_VAE"],
-    [43, 5, 0, 18, 3, "SEEDVR2_VAE"]
+    [40, 5, 0, 10, 3, "SEEDVR2_TRT_VAE"],
+    [41, 5, 0, 12, 3, "SEEDVR2_TRT_VAE"],
+    [42, 5, 0, 15, 3, "SEEDVR2_TRT_VAE"],
+    [43, 5, 0, 18, 3, "SEEDVR2_TRT_VAE"]
   ],
   "groups": [
     {

@@ -295,13 +295,13 @@ class VideoDiffusionInfer():
                     if not _trt_has:
                         raise RuntimeError(
                             "TensorRT VAE Encoder is selected but TensorRT is not available. "
-                            "Install tensorrt-rtx or use SeedVR2LoadVAEModel for fp16 encode."
+                            "Install tensorrt-rtx or use SeedVR2 TRT (Down)Load VAE Model for fp16 encode."
                         )
                     enc_sample = sample if sample.ndim == 5 else sample.unsqueeze(0)
                     if enc_sample.ndim != 5:
                         raise RuntimeError(
                             f"TensorRT VAE Encoder expects [1,C,T,H,W], got {tuple(sample.shape)}. "
-                            "Use SeedVR2LoadVAEModel for fp16 encode."
+                            "Use SeedVR2 TRT (Down)Load VAE Model for fp16 encode."
                         )
                     self.debug.log(f"Encoding with TensorRT VAE Encoder (engine={getattr(self, 'use_tensorrt_engine_frames', 'auto')})", category="info", indent_level=1)
                     latent = _trt_encode_batch(enc_sample, self.vae, self._resolve_dit_name(), getattr(self, 'use_tensorrt_engine_frames', 'auto'), getattr(self, 'use_tensorrt_engine_tile', 'auto'))
@@ -433,7 +433,7 @@ class VideoDiffusionInfer():
                     if not _trt_has:
                         raise RuntimeError(
                             "TensorRT VAE Decoder is selected but TensorRT is not available. "
-                            "Install tensorrt-rtx or use SeedVR2LoadVAEModel for fp16 decode."
+                            "Install tensorrt-rtx or use SeedVR2 TRT (Down)Load VAE Model for fp16 decode."
                         )
                     # latent may be 5D [B,C,T,H,W] (video) or 4D [B,C,H,W]
                     # (single-image: the temporal dim was squeezed earlier). For
@@ -442,7 +442,7 @@ class VideoDiffusionInfer():
                     if dec_latent.ndim != 5:
                         raise RuntimeError(
                             f"TensorRT VAE Decoder expects [1,C,T,H,W], got {tuple(latent.shape)}. "
-                            "Use SeedVR2LoadVAEModel for fp16 decode."
+                            "Use SeedVR2 TRT (Down)Load VAE Model for fp16 decode."
                         )
                     self.debug.log(f"Decoding with TensorRT VAE Decoder (engine={getattr(self, 'use_tensorrt_decode_engine_frames', 'auto')})", category="info", indent_level=1)
                     sample = _trt_decode_batch(dec_latent, self.vae, self._resolve_dit_name(), getattr(self, 'use_tensorrt_decode_engine_frames', 'auto'), getattr(self, 'use_tensorrt_decode_engine_tile', 'auto'))

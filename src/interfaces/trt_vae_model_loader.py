@@ -338,8 +338,8 @@ class SeedVR2LoadTensorRTVAEEncoder(io.ComfyNode):
         devices = get_device_list()
         vae_models = get_available_vae_models()
         return io.Schema(
-            node_id="SeedVR2LoadTensorRTVAEEncoder",
-            display_name="SeedVR2 Load TensorRT VAE Encoder",
+            node_id="SeedVR2TRTLoadVAEEncoder",
+            display_name="SeedVR2 TRT Load TensorRT VAE Encoder",
             category="SEEDVR2",
             description=(
                 "Encoder-only TensorRT VAE configuration. Lets you choose a different "
@@ -373,7 +373,7 @@ class SeedVR2LoadTensorRTVAEEncoder(io.ComfyNode):
                 ),
             ],
             outputs=[
-                io.Custom("SEEDVR2_VAE").Output(
+                io.Custom("SEEDVR2_TRT_VAE").Output(
                     tooltip="VAE configuration for the encoder path."
                 )
             ]
@@ -415,8 +415,8 @@ class SeedVR2LoadTensorRTVAEDecoder(io.ComfyNode):
         devices = get_device_list()
         vae_models = get_available_vae_models()
         return io.Schema(
-            node_id="SeedVR2LoadTensorRTVAEDecoder",
-            display_name="SeedVR2 Load TensorRT VAE Decoder",
+            node_id="SeedVR2TRTLoadVAEDecoder",
+            display_name="SeedVR2 TRT Load TensorRT VAE Decoder",
             category="SEEDVR2",
             description=(
                 "Decoder-only TensorRT VAE configuration. Lets you choose a different "
@@ -450,7 +450,7 @@ class SeedVR2LoadTensorRTVAEDecoder(io.ComfyNode):
                 ),
             ],
             outputs=[
-                io.Custom("SEEDVR2_VAE").Output(
+                io.Custom("SEEDVR2_TRT_VAE").Output(
                     tooltip="VAE configuration for the decoder path."
                 )
             ]

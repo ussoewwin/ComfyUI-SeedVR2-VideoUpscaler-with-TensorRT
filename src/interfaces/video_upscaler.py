@@ -53,8 +53,8 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
     @classmethod
     def define_schema(cls) -> io.Schema:        
         return io.Schema(
-            node_id="SeedVR2VideoUpscaler",
-            display_name="SeedVR2 Video Upscaler",
+            node_id="SeedVR2TRTVideoUpscaler",
+            display_name="SeedVR2 TRT Video Upscaler",
             category="SEEDVR2",
             description=(
                 "SeedVR2 main upscaling node: processes video frames using DiT and VAE models with diffusion-based enhancement. "
@@ -70,14 +70,14 @@ class SeedVR2VideoUpscaler(io.ComfyNode):
                         "Output format will match input format."
                     )
                 ),
-                io.Custom("SEEDVR2_DIT").Input("dit",
+                io.Custom("SEEDVR2_TRT_DIT").Input("dit",
                     tooltip="DiT model configuration from SeedVR2 (Down)Load DiT Model node"
                 ),
-                io.Custom("SEEDVR2_VAE").Input("vae_encode",
+                io.Custom("SEEDVR2_TRT_VAE").Input("vae_encode",
                     optional=True,
                     tooltip="TensorRT VAE encoder configuration (separate engine frame size)"
                 ),
-                io.Custom("SEEDVR2_VAE").Input("vae_decode",
+                io.Custom("SEEDVR2_TRT_VAE").Input("vae_decode",
                     optional=True,
                     tooltip="TensorRT VAE decoder configuration (separate engine frame size)"
                 ),

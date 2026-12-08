@@ -15,6 +15,8 @@
 
 本 Fork 不支持 FP16、FP8 或 GGUF DiT 检查点。支持的 DiT 检查点为 ConvRot INT8、NVFP4 与 W4A8 量化包；FP16 VAE 仍受支持。
 
+本 Fork 的节点 ID 与 socket 类型使用 `SeedVR2TRT` 命名空间，因此上游 SeedVR2 节点包可以在同一 ComfyUI 中共存。使用旧 Fork ID 的工作流需要迁移到新的 `SeedVR2TRT...` ID。
+
 ![SeedVR2 标志](../docs/logo.png)
 
 ## 工作流与节点示例
@@ -30,7 +32,7 @@
 
 ![Usage Example - TensorRT VAE Encoder & Decoder Nodes](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/usage_02.png)
 
-**`SeedVR2 Load TensorRT VAE Encoder`** 与 **`SeedVR2 Load TensorRT VAE Decoder`** 节点提供两个选择器：**`engine_frames`**（引擎帧长规格；`auto` = 使用可用的最大引擎）与 **`engine_tile`**（空间分块；`auto` / `256` / `512` / `768` / `1024`）。`auto` 按 1024 → 768 → 512 → 256 的顺序选择可用的最大分块引擎（编码器与解码器相同）；选择 `256`、`512`、`768` 或 `1024` 时将严格限定为该分块的引擎——若对应分块的引擎不存在，节点会直接报错，而不会静默回退到其他分块。
+**`SeedVR2 TRT Load TensorRT VAE Encoder`** 与 **`SeedVR2 TRT Load TensorRT VAE Decoder`** 节点提供两个选择器：**`engine_frames`**（引擎帧长规格；`auto` = 使用可用的最大引擎）与 **`engine_tile`**（空间分块；`auto` / `256` / `512` / `768` / `1024`）。`auto` 按 1024 → 768 → 512 → 256 的顺序选择可用的最大分块引擎（编码器与解码器相同）；选择 `256`、`512`、`768` 或 `1024` 时将严格限定为该分块的引擎——若对应分块的引擎不存在，节点会直接报错，而不会静默回退到其他分块。
 
 ### TensorRT VAE 引擎构建节点
 
@@ -38,7 +40,7 @@
 
 ![TensorRT VAE Engine Builder Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/build.png)
 
-**`SeedVR2 Build TensorRT VAE Engines`** 节点允许用户在 ComfyUI 中直接按需显式构建专用的 TensorRT RTX VAE 引擎（`.rtxplan`）。该节点在后台调用 GPU 追踪（`tools/cloud_export_gpu.py`）与 TensorRT 编译（`tools/cloud_build_engine.py`）。
+**`SeedVR2 TRT Build TensorRT VAE Engines`** 节点允许用户在 ComfyUI 中直接按需显式构建专用的 TensorRT RTX VAE 引擎（`.rtxplan`）。该节点在后台调用 GPU 追踪（`tools/cloud_export_gpu.py`）与 TensorRT 编译（`tools/cloud_build_engine.py`）。
 
 构建完成的引擎会自动保存至 `tensorrt_backend/artifacts/` 目录中。重启 ComfyUI 后，TensorRT VAE 解码器加载节点的 `engine_frames` 下拉菜单中将自动出现新构建的帧长规格。
 
@@ -60,17 +62,17 @@
 
 #### 使用与构建步骤
 
-1. 在工作流中添加 **`SeedVR2 Build TensorRT VAE Engines`** 节点。
+1. 在工作流中添加 **`SeedVR2 TRT Build TensorRT VAE Engines`** 节点。
 2. 配置所需的帧长（`frames`）、空间尺寸 `tile_size` 以及 `kind`（如 `decoder`）。
 3. 点击 **Queue Prompt** 启动构建，系统将在后台自动完成 ONNX 导出与 TensorRT 引擎构建。
-4. 构建完成后重启 ComfyUI，**`SeedVR2 Load TensorRT VAE Decoder`** 节点的 `engine_frames` 下拉列表中将显示新构建的帧数，即可开启极速解码。
+4. 构建完成后重启 ComfyUI，**`SeedVR2 TRT Load TensorRT VAE Decoder`** 节点的 `engine_frames` 下拉列表中将显示新构建的帧数，即可开启极速解码。
 
 
-### SeedVR2 (Down)Load DiT Model（标准 / 传统加载器）节点
+### SeedVR2 TRT (Down)Load DiT Model（标准 / 传统加载器）节点
 
-![SeedVR2 (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
+![SeedVR2 TRT (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
 
-**`SeedVR2 (Down)Load DiT Model`** 节点是标准 DiT 加载器。它将 DiT 检查点（ConvRot INT8 / NVFP4 / W4A8 量化）加载到计算设备上，并可通过 BlockSwap（`blocks_to_swap` / `swap_io_components`）把部分模型转移到卸载设备，适合低显存系统。其输出类型（`SEEDVR2_DIT`）与 DisTorch2 加载器完全一致，可同样连接到 **`SeedVR2 Video Upscaler`** 节点。
+**`SeedVR2 TRT (Down)Load DiT Model`** 节点是标准 DiT 加载器。它将 DiT 检查点（ConvRot INT8 / NVFP4 / W4A8 量化）加载到计算设备上，并可通过 BlockSwap（`blocks_to_swap` / `swap_io_components`）把部分模型转移到卸载设备，适合低显存系统。其输出类型（`SEEDVR2_TRT_DIT`）与 DisTorch2 加载器完全一致，可同样连接到 **`SeedVR2 TRT Video Upscaler`** 节点。
 
 #### 节点参数与设置
 
@@ -83,19 +85,19 @@
 - **`cache_model`**：在工作流多次运行之间将 DiT 保留在 `offload_device` 上（需要设置 `offload_device`）。
 - **`eject_models`**：加载本 DiT 前卸载其他常驻模型以释放 VRAM（建议开启）。
 - **`attention_mode`**：注意力后端（与 DisTorch2 加载器相同）。
-- **`torch_compile_args`**：可选的 `torch.compile` 设置，来自 SeedVR2 Torch Compile Settings 节点。
+- **`torch_compile_args`**：可选的 `torch.compile` 设置，来自 SeedVR2 TRT Torch Compile Settings 节点。
 - **`norm_bf16`**：Phase 2 的 RMS/QK norm 精度。关闭 = 传统 fp32 路径（质量优先）。开启 = bf16 norm 路径（节省常驻 VRAM；输出与 fp32 路径不同）。
 
-### SeedVR2 (Down)Load DiT Model with Distorch2 节点
+### SeedVR2 TRT (Down)Load DiT Model with Distorch2 节点
 
-![SeedVR2 (Down)Load DiT Model with Distorch2 节点](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/distorch2.png)
+![SeedVR2 TRT (Down)Load DiT Model with Distorch2 节点](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/distorch2.png)
 
-**`SeedVR2 (Down)Load DiT Model with Distorch2`** 节点将整个（量化）DiT 常驻于系统内存，并在去噪时按需流式传输到计算设备，使用内置的 DisTorch2 后端（来自 `ComfyUI-MultiGPU` / `pollockjj`，GPL-3.0）。其 DiT 输出类型（`SEEDVR2_DIT`）与标准加载器完全一致，因此可同样连接到 **`SeedVR2 Video Upscaler`** 节点。
+**`SeedVR2 TRT (Down)Load DiT Model with Distorch2`** 节点将整个（量化）DiT 常驻于系统内存，并在去噪时按需流式传输到计算设备，使用内置的 DisTorch2 后端（来自 `ComfyUI-MultiGPU` / `pollockjj`，GPL-3.0）。其 DiT 输出类型（`SEEDVR2_TRT_DIT`）与标准加载器完全一致，因此可同样连接到 **`SeedVR2 TRT Video Upscaler`** 节点。
 
 #### 节点参数与设置
 
 - **`model`**：DiT 检查点（如 `seedvr2_7b_convrot_int8.safetensors`）。支持 ConvRot INT8 / NVFP4 / W4A8 量化包。
-  - *W4A8 注意事项：* DisTorch2 的 packed-size 计算已计入 W4A8 的配套 scale 张量。W4A8 在 DisTorch2 下仍可能增加显存开销；运行 W4A8 检查点时，标准 / 传统加载器（**`SeedVR2 (Down)Load DiT Model`**）仍是推荐路径。
+  - *W4A8 注意事项：* DisTorch2 的 packed-size 计算已计入 W4A8 的配套 scale 张量。W4A8 在 DisTorch2 下仍可能增加显存开销；运行 W4A8 检查点时，标准 / 传统加载器（**`SeedVR2 TRT (Down)Load DiT Model`**）仍是推荐路径。
 - **`device`**：DiT 推理的计算设备。
 - **`attention_mode`**：注意力后端（与标准加载器相同）。
 - **`distorch2_enabled`**：启用 DisTorch2 放置。关闭时行为等同标准加载器。
@@ -108,19 +110,19 @@
 
 节点会在控制台报告最终放置结果（`[MultiGPU DisTorch V2] ... Final Allocation String` 及逐设备的层分布表）。
 
-### SeedVR2 Video Upscaler 节点
+### SeedVR2 TRT Video Upscaler 节点
 
-![SeedVR2 Video Upscaler Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/upscaler.png)
+![SeedVR2 TRT Video Upscaler Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/upscaler.png)
 
-**`SeedVR2 Video Upscaler`** 节点是统筹整个放大流水线的核心执行节点，按序串联三个处理阶段：(1) 视频帧预处理与 VAE 潜空间编码，(2) 基于 720P 局部窗口注意力的 DiT 扩散放大，以及 (3) 带有色彩校正与后处理的 VAE 潜空间解码。该节点无缝支持 TensorRT VAE 引擎与 PyTorch VAE 原生模型，以及 DisTorch2 / 标准 DiT 加载器。
+**`SeedVR2 TRT Video Upscaler`** 节点是统筹整个放大流水线的核心执行节点，按序串联三个处理阶段：(1) 视频帧预处理与 VAE 潜空间编码，(2) 基于 720P 局部窗口注意力的 DiT 扩散放大，以及 (3) 带有色彩校正与后处理的 VAE 潜空间解码。该节点无缝支持 TensorRT VAE 引擎与 PyTorch VAE 原生模型，以及 DisTorch2 / 标准 DiT 加载器。
 
 #### 节点参数与设置
 
 - **输入 (Inputs)**：
   - **`image`**：作为图像批次输入的视频帧（支持 RGB 或 RGBA）。输出格式与输入一致。
-  - **`dit`**：来自标准加载器或 DisTorch2 DiT 加载器节点的 DiT 模型配置（`SEEDVR2_DIT`）。
-  - **`vae_encode`** *(可选)*：TensorRT VAE 编码器配置（`SEEDVR2_VAE`）。
-  - **`vae_decode`** *(可选)*：TensorRT VAE 解码器配置（`SEEDVR2_VAE`）。
+  - **`dit`**：来自标准加载器或 DisTorch2 DiT 加载器节点的 DiT 模型配置（`SEEDVR2_TRT_DIT`）。
+  - **`vae_encode`** *(可选)*：TensorRT VAE 编码器配置（`SEEDVR2_TRT_VAE`）。
+  - **`vae_decode`** *(可选)*：TensorRT VAE 解码器配置（`SEEDVR2_TRT_VAE`）。
 
 - **参数 (Parameters)**：
   - **`seed`**：用于可复现生成的随机种子（默认：`42`）。支持标准 64 位整数范围。
@@ -186,7 +188,7 @@ https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
 
 ### DisTorch2 后端
 
-**`SeedVR2 (Down)Load DiT Model with Distorch2`** 节点使用的 DisTorch2 后端，是
+**`SeedVR2 TRT (Down)Load DiT Model with Distorch2`** 节点使用的 DisTorch2 后端，是
 [ComfyUI-MultiGPU](https://github.com/pollockjj/ComfyUI-MultiGPU)（作者 **pollockjj**，亦以
 `comfyui-multigpu` 分发）的逐字副本。被复制的文件位于 `src/distorch2/`
 （`distorch_2.py`、`wrappers.py`、`device_utils.py`、`model_management_mgpu.py`），

@@ -13,8 +13,8 @@ class SeedVR2TorchCompileSettings(io.ComfyNode):
     @classmethod
     def define_schema(cls) -> io.Schema:
         return io.Schema(
-            node_id="SeedVR2TorchCompileSettings",
-            display_name="SeedVR2 Torch Compile Settings",
+            node_id="SeedVR2TRTTorchCompileSettings",
+            display_name="SeedVR2 TRT Torch Compile Settings",
             category="SEEDVR2",
             description=(
                 "Configure SeedVR2 torch.compile optimization for 20-40% DiT speedup and 15-25% VAE speedup. "
@@ -87,7 +87,7 @@ class SeedVR2TorchCompileSettings(io.ComfyNode):
                 ),
             ],
             outputs=[
-                io.Custom("TORCH_COMPILE_ARGS").Output(
+                io.Custom("SEEDVR2_TRT_TORCH_COMPILE_ARGS").Output(
                     tooltip="torch.compile optimization settings including backend, mode, and Dynamo configuration. Connect to DiT and/or VAE model loader nodes."
                 )
             ]

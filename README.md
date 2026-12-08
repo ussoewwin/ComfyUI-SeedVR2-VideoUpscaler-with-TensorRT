@@ -41,6 +41,8 @@ This repository is a fork of the official repository ([https://github.com/numz/C
 
 This fork does not support FP16, FP8, or GGUF DiT checkpoints. Supported DiT checkpoints are the ConvRot INT8, NVFP4, and W4A8 packs; the FP16 VAE remains supported.
 
+Fork node IDs and socket types use the `SeedVR2TRT` namespace, so the upstream SeedVR2 node pack can coexist in the same ComfyUI installation. Workflows created with the previous fork IDs must be migrated to the new `SeedVR2TRT...` IDs.
+
 ![SeedVR2 logo](docs/logo.png)
 
 ## Workflow & Node Examples
@@ -56,7 +58,7 @@ This fork does not support FP16, FP8, or GGUF DiT checkpoints. Supported DiT che
 
 ![Usage Example - TensorRT VAE Encoder & Decoder Nodes](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/usage_02.png)
 
-The **`SeedVR2 Load TensorRT VAE Encoder`** and **`SeedVR2 Load TensorRT VAE Decoder`** nodes provide two selectors: **`engine_frames`** (engine frame size; `auto` = largest available) and **`engine_tile`** (spatial tile; `auto` / `256` / `512` / `768` / `1024`). `auto` selects the largest available tile in the order 1024 → 768 → 512 → 256 for both the Encoder and the Decoder, while `256` / `512` / `768` / `1024` strictly restrict the engine to that tile — if no engine exists for the selected tile, the node raises an explicit error instead of silently falling back.
+The **`SeedVR2 TRT Load TensorRT VAE Encoder`** and **`SeedVR2 TRT Load TensorRT VAE Decoder`** nodes provide two selectors: **`engine_frames`** (engine frame size; `auto` = largest available) and **`engine_tile`** (spatial tile; `auto` / `256` / `512` / `768` / `1024`). `auto` selects the largest available tile in the order 1024 → 768 → 512 → 256 for both the Encoder and the Decoder, while `256` / `512` / `768` / `1024` strictly restrict the engine to that tile — if no engine exists for the selected tile, the node raises an explicit error instead of silently falling back.
 
 ### TensorRT VAE Engine Builder Node
 
@@ -64,7 +66,7 @@ The **`SeedVR2 Load TensorRT VAE Encoder`** and **`SeedVR2 Load TensorRT VAE Dec
 
 ![TensorRT VAE Engine Builder Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/build.png)
 
-The **`SeedVR2 Build TensorRT VAE Engines`** node builds dedicated TensorRT RTX VAE engines (`.rtxplan`) on demand directly within ComfyUI by running GPU tracing (`tools/cloud_export_gpu.py`) and TensorRT compilation (`tools/cloud_build_engine.py`).
+The **`SeedVR2 TRT Build TensorRT VAE Engines`** node builds dedicated TensorRT RTX VAE engines (`.rtxplan`) on demand directly within ComfyUI by running GPU tracing (`tools/cloud_export_gpu.py`) and TensorRT compilation (`tools/cloud_build_engine.py`).
 
 Built engines land in `tensorrt_backend/artifacts/` and automatically populate the `engine_frames` dropdown in the TensorRT VAE Decoder loader upon restarting ComfyUI.
 
@@ -86,17 +88,17 @@ Built engines land in `tensorrt_backend/artifacts/` and automatically populate t
 
 #### How to Use & Build Engines
 
-1. Place the **`SeedVR2 Build TensorRT VAE Engines`** node in your workflow.
+1. Place the **`SeedVR2 TRT Build TensorRT VAE Engines`** node in your workflow.
 2. Select your desired target frame count (`frames`), spatial `tile_size`, and `kind` (e.g. `decoder`).
 3. Click **Queue Prompt** to run the build. The node executes ONNX export and TensorRT compilation in the background.
-4. Once completed, restart ComfyUI. The newly built engine frame size will appear in the `engine_frames` list of the **`SeedVR2 Load TensorRT VAE Decoder`** node.
+4. Once completed, restart ComfyUI. The newly built engine frame size will appear in the `engine_frames` list of the **`SeedVR2 TRT Load TensorRT VAE Decoder`** node.
 
 
-### SeedVR2 (Down)Load DiT Model (Standard / Legacy Loader) Node
+### SeedVR2 TRT (Down)Load DiT Model (Standard / Legacy Loader) Node
 
-![SeedVR2 (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
+![SeedVR2 TRT (Down)Load DiT Model Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/legacy_dit.png)
 
-The **`SeedVR2 (Down)Load DiT Model`** node is the standard DiT loader. It loads the DiT checkpoint (ConvRot INT8 / NVFP4 / W4A8 quantized) onto the compute device, with BlockSwap (`blocks_to_swap` / `swap_io_components`) available to move parts of the model to an offload device for low-VRAM systems. Its output type is `SEEDVR2_DIT`, identical to the DisTorch2 loader, so it connects to the **`SeedVR2 Video Upscaler`** node the same way.
+The **`SeedVR2 TRT (Down)Load DiT Model`** node is the standard DiT loader. It loads the DiT checkpoint (ConvRot INT8 / NVFP4 / W4A8 quantized) onto the compute device, with BlockSwap (`blocks_to_swap` / `swap_io_components`) available to move parts of the model to an offload device for low-VRAM systems. Its output type is `SEEDVR2_TRT_DIT`, identical to the DisTorch2 loader, so it connects to the **`SeedVR2 TRT Video Upscaler`** node the same way.
 
 #### Node Parameters & Settings
 
@@ -109,19 +111,19 @@ The **`SeedVR2 (Down)Load DiT Model`** node is the standard DiT loader. It loads
 - **`cache_model`**: Keep the DiT loaded on `offload_device` between workflow runs (requires `offload_device` to be set).
 - **`eject_models`**: Eject other resident models before this DiT loads to free VRAM (recommended ON).
 - **`attention_mode`**: Attention backend (identical to the DisTorch2 loader).
-- **`torch_compile_args`**: Optional `torch.compile` settings from the SeedVR2 Torch Compile Settings node.
+- **`torch_compile_args`**: Optional `torch.compile` settings from the SeedVR2 TRT Torch Compile Settings node.
 - **`norm_bf16`**: RMS/QK norm precision during Phase 2. OFF = stock fp32 path (quality-priority). ON = bf16 norm path (saves resident VRAM; output differs from the fp32 path).
 
-### SeedVR2 (Down)Load DiT Model with Distorch2 Node
+### SeedVR2 TRT (Down)Load DiT Model with Distorch2 Node
 
-![SeedVR2 (Down)Load DiT Model with Distorch2 Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/distorch2.png)
+![SeedVR2 TRT (Down)Load DiT Model with Distorch2 Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/distorch2.png)
 
-The **`SeedVR2 (Down)Load DiT Model with Distorch2`** node hosts the entire (quantized) DiT in system RAM and streams it to the compute device during denoising, using the vendored DisTorch2 backend (from `ComfyUI-MultiGPU` / `pollockjj`, GPL-3.0). It keeps the same DiT output type (`SEEDVR2_DIT`) as the standard loader, so it connects to the **`SeedVR2 Video Upscaler`** node identically.
+The **`SeedVR2 TRT (Down)Load DiT Model with Distorch2`** node hosts the entire (quantized) DiT in system RAM and streams it to the compute device during denoising, using the vendored DisTorch2 backend (from `ComfyUI-MultiGPU` / `pollockjj`, GPL-3.0). It keeps the same DiT output type (`SEEDVR2_TRT_DIT`) as the standard loader, so it connects to the **`SeedVR2 TRT Video Upscaler`** node identically.
 
 #### Node Parameters & Settings
 
 - **`model`**: DiT checkpoint (e.g. `seedvr2_7b_convrot_int8.safetensors`). ConvRot INT8 / NVFP4 / W4A8 quantized packs are supported.
-  - *W4A8 Notice:* W4A8 packs are accounted for by the DisTorch2 bridge's packed-size calculation, including companion scale tensors. W4A8 under DisTorch2 can still increase VRAM consumption; the standard/legacy loader (**`SeedVR2 (Down)Load DiT Model`**) remains the recommended path for W4A8 models.
+  - *W4A8 Notice:* W4A8 packs are accounted for by the DisTorch2 bridge's packed-size calculation, including companion scale tensors. W4A8 under DisTorch2 can still increase VRAM consumption; the standard/legacy loader (**`SeedVR2 TRT (Down)Load DiT Model`**) remains the recommended path for W4A8 models.
 - **`device`**: Compute device for DiT inference.
 - **`attention_mode`**: Attention backend (identical to the standard loader).
 - **`distorch2_enabled`**: Enable DisTorch2 placement. When off, behaves like the standard loader.
@@ -134,19 +136,19 @@ The **`SeedVR2 (Down)Load DiT Model with Distorch2`** node hosts the entire (qua
 
 The node reports its final placement in the console (`[MultiGPU DisTorch V2] ... Final Allocation String` and the per-device layer distribution table).
 
-### SeedVR2 Video Upscaler Node
+### SeedVR2 TRT Video Upscaler Node
 
-![SeedVR2 Video Upscaler Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/upscaler.png)
+![SeedVR2 TRT Video Upscaler Node](https://raw.githubusercontent.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/main/docs/upscaler.png)
 
-The **`SeedVR2 Video Upscaler`** node is the core execution node that orchestrates the entire upscaling pipeline across three sequential phases: (1) Frame pre-processing & VAE latent encoding, (2) DiT diffusion upscaling with 720P window attention, and (3) VAE latent decoding with color correction and post-processing. It seamlessly interfaces with both TensorRT VAE engines and PyTorch VAE models, as well as DisTorch2 / Standard DiT loaders.
+The **`SeedVR2 TRT Video Upscaler`** node is the core execution node that orchestrates the entire upscaling pipeline across three sequential phases: (1) Frame pre-processing & VAE latent encoding, (2) DiT diffusion upscaling with 720P window attention, and (3) VAE latent decoding with color correction and post-processing. It seamlessly interfaces with both TensorRT VAE engines and PyTorch VAE models, as well as DisTorch2 / Standard DiT loaders.
 
 #### Node Parameters & Settings
 
 - **Inputs**:
   - **`image`**: Input video frames as an image batch (RGB or RGBA). Output format matches input.
-  - **`dit`**: DiT model configuration (`SEEDVR2_DIT`) from either the standard or DisTorch2 DiT loader node.
-  - **`vae_encode`** *(Optional)*: TensorRT VAE encoder configuration (`SEEDVR2_VAE`).
-  - **`vae_decode`** *(Optional)*: TensorRT VAE decoder configuration (`SEEDVR2_VAE`).
+  - **`dit`**: DiT model configuration (`SEEDVR2_TRT_DIT`) from either the standard or DisTorch2 DiT loader node.
+  - **`vae_encode`** *(Optional)*: TensorRT VAE encoder configuration (`SEEDVR2_TRT_VAE`).
+  - **`vae_decode`** *(Optional)*: TensorRT VAE decoder configuration (`SEEDVR2_TRT_VAE`).
 
 - **Parameters**:
   - **`seed`**: Random seed for reproducible generation (default: `42`). Supports standard 64-bit integer range.
@@ -213,7 +215,7 @@ The TensorRT VAE encode/decode engine in this repository was inspired by [VRGDG-
 
 ### DisTorch2 backend
 
-The **`SeedVR2 (Down)Load DiT Model with Distorch2`** node uses a DisTorch2 backend that is a
+The **`SeedVR2 TRT (Down)Load DiT Model with Distorch2`** node uses a DisTorch2 backend that is a
 verbatim copy of [ComfyUI-MultiGPU](https://github.com/pollockjj/ComfyUI-MultiGPU) by
 **pollockjj** (also distributed as `comfyui-multigpu`). The copied files live in `src/distorch2/`
 (`distorch_2.py`, `wrappers.py`, `device_utils.py`, `model_management_mgpu.py`) and are

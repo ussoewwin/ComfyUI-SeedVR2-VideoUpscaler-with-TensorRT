@@ -63,8 +63,8 @@ class SeedVR2SaveVideo(io.ComfyNode):
     @classmethod
     def define_schema(cls) -> io.Schema:
         return io.Schema(
-            node_id="SeedVR2SaveVideo",
-            display_name="SeedVR2 Save Video (CFR & Sync Safe)",
+            node_id="SeedVR2TRTSaveVideo",
+            display_name="SeedVR2 TRT Save Video (CFR & Sync Safe)",
             category="SEEDVR2",
             description=(
                 "Save video frames to MP4 with Studio-grade timestamp rectification. "

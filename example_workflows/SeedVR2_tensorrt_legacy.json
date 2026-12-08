@@ -849,7 +849,7 @@
     },
     {
       "id": 199,
-      "type": "SeedVR2TorchCompileSettings",
+      "type": "SeedVR2TRTTorchCompileSettings",
       "pos": [
         -2201.1248568338365,
         -720.4813084954766
@@ -866,8 +866,8 @@
       "inputs": [],
       "outputs": [
         {
-          "name": "TORCH_COMPILE_ARGS",
-          "type": "TORCH_COMPILE_ARGS",
+          "name": "SEEDVR2_TRT_TORCH_COMPILE_ARGS",
+          "type": "SEEDVR2_TRT_TORCH_COMPILE_ARGS",
           "links": [
             336,
             395
@@ -877,7 +877,7 @@
       "properties": {
         "aux_id": "ussoewwin/ComfyUI-SeedVR2_VideoUpscaler",
         "ver": "2.5.13",
-        "Node name for S&R": "SeedVR2TorchCompileSettings",
+        "Node name for S&R": "SeedVR2TRTTorchCompileSettings",
         "cnr_id": "seedvr2_videoupscaler",
         "ue_properties": {
           "widget_ue_connectable": {},
@@ -904,7 +904,7 @@
     },
     {
       "id": 221,
-      "type": "SeedVR2LoadVAEModel",
+      "type": "SeedVR2TRTLoadVAEModel",
       "pos": [
         -1769.042488470643,
         -718.6662321328906
@@ -922,14 +922,14 @@
         {
           "name": "torch_compile_args",
           "shape": 7,
-          "type": "TORCH_COMPILE_ARGS",
+          "type": "SEEDVR2_TRT_TORCH_COMPILE_ARGS",
           "link": 336
         }
       ],
       "outputs": [
         {
-          "name": "SEEDVR2_VAE",
-          "type": "SEEDVR2_VAE",
+          "name": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "links": [
             377,
             384
@@ -939,7 +939,7 @@
       "properties": {
         "aux_id": "ussoewwin/ComfyUI-SeedVR2_VideoUpscaler",
         "ver": "f5c09d2da0d6a26502f5021f630e1c11fe249a9e",
-        "Node name for S&R": "SeedVR2LoadVAEModel",
+        "Node name for S&R": "SeedVR2TRTLoadVAEModel",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -1014,7 +1014,7 @@
     },
     {
       "id": 222,
-      "type": "SeedVR2LoadTensorRTVAEDecoder",
+      "type": "SeedVR2TRTLoadVAEDecoder",
       "pos": [
         -2148.120347107979,
         -6.2051600073405595
@@ -1031,8 +1031,8 @@
       "inputs": [],
       "outputs": [
         {
-          "name": "SEEDVR2_VAE",
-          "type": "SEEDVR2_VAE",
+          "name": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "links": [
             378
           ]
@@ -1041,7 +1041,7 @@
       "properties": {
         "aux_id": "ussoewwin/ComfyUI-SeedVR2_VideoUpscaler",
         "ver": "f5c09d2da0d6a26502f5021f630e1c11fe249a9e",
-        "Node name for S&R": "SeedVR2LoadTensorRTVAEDecoder",
+        "Node name for S&R": "SeedVR2TRTLoadVAEDecoder",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -1063,7 +1063,7 @@
     },
     {
       "id": 229,
-      "type": "SeedVR2VideoUpscaler",
+      "type": "SeedVR2TRTVideoUpscaler",
       "pos": [
         -897.8929917541379,
         -769.6524673576839
@@ -1085,19 +1085,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_DIT",
+          "type": "SEEDVR2_TRT_DIT",
           "link": 394
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 386
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 379
         },
         {
@@ -1121,7 +1121,7 @@
       "properties": {
         "aux_id": "ussoewwin/ComfyUI-SeedVR2_VideoUpscaler",
         "ver": "f5c09d2da0d6a26502f5021f630e1c11fe249a9e",
-        "Node name for S&R": "SeedVR2VideoUpscaler",
+        "Node name for S&R": "SeedVR2TRTVideoUpscaler",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -1165,7 +1165,7 @@
     },
     {
       "id": 230,
-      "type": "SeedVR2VideoUpscaler",
+      "type": "SeedVR2TRTVideoUpscaler",
       "pos": [
         -68.14950415513226,
         -898.8337970133966
@@ -1187,19 +1187,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_DIT",
+          "type": "SEEDVR2_TRT_DIT",
           "link": null
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 387
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 380
         },
         {
@@ -1223,7 +1223,7 @@
       "properties": {
         "aux_id": "ussoewwin/ComfyUI-SeedVR2_VideoUpscaler",
         "ver": "f5c09d2da0d6a26502f5021f630e1c11fe249a9e",
-        "Node name for S&R": "SeedVR2VideoUpscaler",
+        "Node name for S&R": "SeedVR2TRTVideoUpscaler",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -1284,25 +1284,25 @@
       "inputs": [
         {
           "name": "input1",
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 377
         },
         {
           "name": "input2",
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 378
         },
         {
           "name": "input3",
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": null
         }
       ],
       "outputs": [
         {
-          "label": "SEEDVR2_VAE",
-          "name": "SEEDVR2_VAE",
-          "type": "SEEDVR2_VAE",
+          "label": "SEEDVR2_TRT_VAE",
+          "name": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "links": [
             379,
             380
@@ -1359,25 +1359,25 @@
       "inputs": [
         {
           "name": "input1",
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 384
         },
         {
           "name": "input2",
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": 385
         },
         {
           "name": "input3",
-          "type": "SEEDVR2_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "link": null
         }
       ],
       "outputs": [
         {
-          "label": "SEEDVR2_VAE",
-          "name": "SEEDVR2_VAE",
-          "type": "SEEDVR2_VAE",
+          "label": "SEEDVR2_TRT_VAE",
+          "name": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "links": [
             386,
             387
@@ -1417,7 +1417,7 @@
     },
     {
       "id": 239,
-      "type": "SeedVR2LoadTensorRTVAEEncoder",
+      "type": "SeedVR2TRTLoadVAEEncoder",
       "pos": [
         -1628.8017646550197,
         -10.66069425443343
@@ -1434,8 +1434,8 @@
       "inputs": [],
       "outputs": [
         {
-          "name": "SEEDVR2_VAE",
-          "type": "SEEDVR2_VAE",
+          "name": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_TRT_VAE",
           "links": [
             385
           ]
@@ -1444,7 +1444,7 @@
       "properties": {
         "aux_id": "ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT-Decoder",
         "ver": "d8d83f039c8b6ff53bafa791d974e717250253ce",
-        "Node name for S&R": "SeedVR2LoadTensorRTVAEEncoder",
+        "Node name for S&R": "SeedVR2TRTLoadVAEEncoder",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -1466,7 +1466,7 @@
     },
     {
       "id": 248,
-      "type": "SeedVR2LoadDiTModel",
+      "type": "SeedVR2TRTLoadDiTModel",
       "pos": [
         -1338.5130636271156,
         -767.8992338197387
@@ -1484,14 +1484,14 @@
         {
           "name": "torch_compile_args",
           "shape": 7,
-          "type": "TORCH_COMPILE_ARGS",
+          "type": "SEEDVR2_TRT_TORCH_COMPILE_ARGS",
           "link": 395
         }
       ],
       "outputs": [
         {
-          "name": "SEEDVR2_DIT",
-          "type": "SEEDVR2_DIT",
+          "name": "SEEDVR2_TRT_DIT",
+          "type": "SEEDVR2_TRT_DIT",
           "links": [
             394
           ]
@@ -1500,7 +1500,7 @@
       "properties": {
         "aux_id": "ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT",
         "ver": "e1ad64bbc584d1b7b7e38464edb2907b010a79e5",
-        "Node name for S&R": "SeedVR2LoadDiTModel",
+        "Node name for S&R": "SeedVR2TRTLoadDiTModel",
         "ue_properties": {
           "widget_ue_connectable": {},
           "input_ue_unconnectable": {},
@@ -1618,7 +1618,7 @@
       0,
       221,
       0,
-      "TORCH_COMPILE_ARGS"
+      "SEEDVR2_TRT_TORCH_COMPILE_ARGS"
     ],
     [
       346,
@@ -1658,7 +1658,7 @@
       0,
       229,
       3,
-      "SEEDVR2_VAE"
+      "SEEDVR2_TRT_VAE"
     ],
     [
       380,
@@ -1666,7 +1666,7 @@
       0,
       230,
       3,
-      "SEEDVR2_VAE"
+      "SEEDVR2_TRT_VAE"
     ],
     [
       386,
@@ -1674,7 +1674,7 @@
       0,
       229,
       2,
-      "SEEDVR2_VAE"
+      "SEEDVR2_TRT_VAE"
     ],
     [
       387,
@@ -1682,7 +1682,7 @@
       0,
       230,
       2,
-      "SEEDVR2_VAE"
+      "SEEDVR2_TRT_VAE"
     ],
     [
       394,
@@ -1690,7 +1690,7 @@
       0,
       229,
       1,
-      "SEEDVR2_DIT"
+      "SEEDVR2_TRT_DIT"
     ],
     [
       287,
@@ -1706,7 +1706,7 @@
       0,
       236,
       0,
-      "SEEDVR2_VAE"
+      "SEEDVR2_TRT_VAE"
     ],
     [
       384,
@@ -1714,7 +1714,7 @@
       0,
       241,
       0,
-      "SEEDVR2_VAE"
+      "SEEDVR2_TRT_VAE"
     ],
     [
       288,
@@ -1746,7 +1746,7 @@
       0,
       236,
       1,
-      "SEEDVR2_VAE"
+      "SEEDVR2_TRT_VAE"
     ],
     [
       385,
@@ -1754,7 +1754,7 @@
       0,
       241,
       1,
-      "SEEDVR2_VAE"
+      "SEEDVR2_TRT_VAE"
     ],
     [
       395,
@@ -1762,7 +1762,7 @@
       0,
       248,
       0,
-      "TORCH_COMPILE_ARGS"
+      "SEEDVR2_TRT_TORCH_COMPILE_ARGS"
     ]
   ],
   "groups": [

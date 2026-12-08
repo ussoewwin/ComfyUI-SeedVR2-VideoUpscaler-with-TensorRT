@@ -6,7 +6,7 @@
   "nodes": [
     {
       "id": 1,
-      "type": "SeedVR2BuildTensorRTVAE",
+      "type": "SeedVR2TRTBuildVAE",
       "pos": [
         204.1925213599303,
         -168.1903594188512
@@ -37,7 +37,7 @@
         },
         "aux_id": "ussoewwin/ComfyUI-SeedVR2_VideoUpscaler",
         "ver": "f5c09d2da0d6a26502f5021f630e1c11fe249a9e",
-        "Node name for S&R": "SeedVR2BuildTensorRTVAE"
+        "Node name for S&R": "SeedVR2TRTBuildVAE"
       },
       "widgets_values": [
         "ema_vae_fp16.safetensors",
