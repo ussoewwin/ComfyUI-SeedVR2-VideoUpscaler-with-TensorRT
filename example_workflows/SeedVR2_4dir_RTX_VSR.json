@@ -1,8 +1,8 @@
 {
   "id": "a7f3c812-49e2-4c1b-9a08-5d2e1b8f43a1",
   "revision": 0,
-  "last_node_id": 26,
-  "last_link_id": 43,
+  "last_node_id": 33,
+  "last_link_id": 57,
   "nodes": [
     {
       "id": 1,
@@ -100,7 +100,7 @@
     },
     {
       "id": 4,
-      "type": "SeedVR2TRTLoadDiTModelDisTorch2",
+      "type": "SeedVR2LoadDiTModelDisTorch2",
       "pos": [-1160, -340],
       "size": [380, 310],
       "flags": {},
@@ -110,19 +110,19 @@
         {
           "name": "torch_compile_args",
           "shape": 7,
-          "type": "SEEDVR2_TRT_TORCH_COMPILE_ARGS",
+          "type": "TORCH_COMPILE_ARGS",
           "link": null
         }
       ],
       "outputs": [
         {
-          "name": "SEEDVR2_TRT_DIT",
-          "type": "SEEDVR2_TRT_DIT",
+          "name": "SEEDVR2_DIT",
+          "type": "SEEDVR2_DIT",
           "links": [2, 3, 4, 5]
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2TRTLoadDiTModelDisTorch2"
+        "Node name for S&R": "SeedVR2LoadDiTModelDisTorch2"
       },
       "widgets_values": [
         "seedvr2_7b_convrot_int8.safetensors",
@@ -153,7 +153,7 @@
     },
     {
       "id": 5,
-      "type": "SeedVR2TRTLoadVAEModel",
+      "type": "SeedVR2LoadVAEModel",
       "pos": [-740, -340],
       "size": [320, 366],
       "flags": {},
@@ -163,19 +163,19 @@
         {
           "name": "torch_compile_args",
           "shape": 7,
-          "type": "SEEDVR2_TRT_TORCH_COMPILE_ARGS",
+          "type": "TORCH_COMPILE_ARGS",
           "link": null
         }
       ],
       "outputs": [
         {
-          "name": "SEEDVR2_TRT_VAE",
-          "type": "SEEDVR2_TRT_VAE",
+          "name": "SEEDVR2_VAE",
+          "type": "SEEDVR2_VAE",
           "links": [6, 7, 8, 9, 40, 41, 42, 43]
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2TRTLoadVAEModel"
+        "Node name for S&R": "SeedVR2LoadVAEModel"
       },
       "widgets_values": [
         "ema_vae_fp16.safetensors",
@@ -208,7 +208,7 @@
     },
     {
       "id": 10,
-      "type": "SeedVR2TRTVideoUpscaler",
+      "type": "SeedVR2VideoUpscaler",
       "pos": [-280, -340],
       "size": [340, 490],
       "flags": {},
@@ -223,19 +223,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_TRT_DIT",
+          "type": "SEEDVR2_DIT",
           "link": 2
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_VAE",
           "link": 6
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_VAE",
           "link": 40
         },
         {
@@ -263,7 +263,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2TRTVideoUpscaler"
+        "Node name for S&R": "SeedVR2VideoUpscaler"
       },
       "widgets_values": [
         42,
@@ -305,7 +305,7 @@
     {
       "id": 11,
       "type": "ImageRotate",
-      "pos": [-660, 200],
+      "pos": [-660, 220],
       "size": [260, 62],
       "flags": {},
       "order": 6,
@@ -322,7 +322,7 @@
         {
           "name": "IMAGE",
           "type": "IMAGE",
-          "links": [15]
+          "links": [15, 44]
         }
       ],
       "properties": {
@@ -338,8 +338,8 @@
     },
     {
       "id": 12,
-      "type": "SeedVR2TRTVideoUpscaler",
-      "pos": [-280, 200],
+      "type": "SeedVR2VideoUpscaler",
+      "pos": [-280, 220],
       "size": [340, 490],
       "flags": {},
       "order": 9,
@@ -353,19 +353,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_TRT_DIT",
+          "type": "SEEDVR2_DIT",
           "link": 3
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_VAE",
           "link": 7
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_VAE",
           "link": 41
         },
         {
@@ -393,7 +393,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2TRTVideoUpscaler"
+        "Node name for S&R": "SeedVR2VideoUpscaler"
       },
       "widgets_values": [
         42,
@@ -433,17 +433,17 @@
     {
       "id": 13,
       "type": "ImageRotate",
-      "pos": [120, 200],
+      "pos": [760, 220],
       "size": [260, 62],
       "flags": {},
-      "order": 12,
+      "order": 19,
       "mode": 0,
       "title": "Unrotate 180",
       "inputs": [
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 16
+          "link": 49
         }
       ],
       "outputs": [
@@ -467,7 +467,7 @@
     {
       "id": 14,
       "type": "ImageRotate",
-      "pos": [-660, 740],
+      "pos": [-660, 780],
       "size": [260, 62],
       "flags": {},
       "order": 7,
@@ -484,7 +484,7 @@
         {
           "name": "IMAGE",
           "type": "IMAGE",
-          "links": [18]
+          "links": [18, 45]
         }
       ],
       "properties": {
@@ -500,8 +500,8 @@
     },
     {
       "id": 15,
-      "type": "SeedVR2TRTVideoUpscaler",
-      "pos": [-280, 740],
+      "type": "SeedVR2VideoUpscaler",
+      "pos": [-280, 780],
       "size": [340, 490],
       "flags": {},
       "order": 10,
@@ -515,19 +515,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_TRT_DIT",
+          "type": "SEEDVR2_DIT",
           "link": 4
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_VAE",
           "link": 8
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_VAE",
           "link": 42
         },
         {
@@ -555,7 +555,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2TRTVideoUpscaler"
+        "Node name for S&R": "SeedVR2VideoUpscaler"
       },
       "widgets_values": [
         42,
@@ -595,17 +595,17 @@
     {
       "id": 16,
       "type": "ImageRotate",
-      "pos": [120, 740],
+      "pos": [760, 780],
       "size": [260, 62],
       "flags": {},
-      "order": 13,
+      "order": 20,
       "mode": 0,
       "title": "Unrotate 90 (-> 270)",
       "inputs": [
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 19
+          "link": 52
         }
       ],
       "outputs": [
@@ -629,7 +629,7 @@
     {
       "id": 17,
       "type": "ImageRotate",
-      "pos": [-660, 1280],
+      "pos": [-660, 1340],
       "size": [260, 62],
       "flags": {},
       "order": 8,
@@ -646,7 +646,7 @@
         {
           "name": "IMAGE",
           "type": "IMAGE",
-          "links": [29]
+          "links": [29, 46]
         }
       ],
       "properties": {
@@ -662,8 +662,8 @@
     },
     {
       "id": 18,
-      "type": "SeedVR2TRTVideoUpscaler",
-      "pos": [-280, 1280],
+      "type": "SeedVR2VideoUpscaler",
+      "pos": [-280, 1340],
       "size": [340, 490],
       "flags": {},
       "order": 11,
@@ -677,19 +677,19 @@
         },
         {
           "name": "dit",
-          "type": "SEEDVR2_TRT_DIT",
+          "type": "SEEDVR2_DIT",
           "link": 5
         },
         {
           "name": "vae_encode",
           "shape": 7,
-          "type": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_VAE",
           "link": 9
         },
         {
           "name": "vae_decode",
           "shape": 7,
-          "type": "SEEDVR2_TRT_VAE",
+          "type": "SEEDVR2_VAE",
           "link": 43
         },
         {
@@ -717,7 +717,7 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "SeedVR2TRTVideoUpscaler"
+        "Node name for S&R": "SeedVR2VideoUpscaler"
       },
       "widgets_values": [
         42,
@@ -757,17 +757,17 @@
     {
       "id": 19,
       "type": "ImageRotate",
-      "pos": [120, 1280],
+      "pos": [760, 1340],
       "size": [260, 62],
       "flags": {},
-      "order": 14,
+      "order": 21,
       "mode": 0,
       "title": "Unrotate 270 (-> 90)",
       "inputs": [
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 31
+          "link": 55
         }
       ],
       "outputs": [
@@ -791,12 +791,12 @@
     {
       "id": 20,
       "type": "RTXVideoSuperResolution",
-      "pos": [120, -340],
+      "pos": [110, -340],
       "size": [300, 154],
       "flags": {},
-      "order": 15,
+      "order": 12,
       "mode": 0,
-      "title": "RTX VSR (20% Structure Anchor)",
+      "title": "RTX VSR (0 deg - 20% Anchor)",
       "inputs": [
         {
           "name": "images",
@@ -833,19 +833,323 @@
       "bgcolor": "#335"
     },
     {
-      "id": 21,
+      "id": 30,
+      "type": "RTXVideoSuperResolution",
+      "pos": [110, 420],
+      "size": [300, 154],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "title": "RTX VSR (180 deg - 20% Anchor)",
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 44
+        }
+      ],
+      "outputs": [
+        {
+          "name": "upscaled_images",
+          "type": "IMAGE",
+          "links": [48]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfyui_nvidia_rtx_nodes",
+        "Node name for S&R": "RTXVideoSuperResolution"
+      },
+      "widgets_values": [
+        "scale by multiplier",
+        2,
+        "ULTRA",
+        1,
+        "8-bit RGB"
+      ],
+      "widgets_values_named": {
+        "resize_type": "scale by multiplier",
+        "resize_type.scale": 2,
+        "quality": "ULTRA",
+        "strength": 1,
+        "image_encoding": "8-bit RGB"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 31,
+      "type": "RTXVideoSuperResolution",
+      "pos": [110, 980],
+      "size": [300, 154],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "title": "RTX VSR (90 deg - 20% Anchor)",
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 45
+        }
+      ],
+      "outputs": [
+        {
+          "name": "upscaled_images",
+          "type": "IMAGE",
+          "links": [51]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfyui_nvidia_rtx_nodes",
+        "Node name for S&R": "RTXVideoSuperResolution"
+      },
+      "widgets_values": [
+        "scale by multiplier",
+        2,
+        "ULTRA",
+        1,
+        "8-bit RGB"
+      ],
+      "widgets_values_named": {
+        "resize_type": "scale by multiplier",
+        "resize_type.scale": 2,
+        "quality": "ULTRA",
+        "strength": 1,
+        "image_encoding": "8-bit RGB"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 32,
+      "type": "RTXVideoSuperResolution",
+      "pos": [110, 1540],
+      "size": [300, 154],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "title": "RTX VSR (270 deg - 20% Anchor)",
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 46
+        }
+      ],
+      "outputs": [
+        {
+          "name": "upscaled_images",
+          "type": "IMAGE",
+          "links": [54]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfyui_nvidia_rtx_nodes",
+        "Node name for S&R": "RTXVideoSuperResolution"
+      },
+      "widgets_values": [
+        "scale by multiplier",
+        2,
+        "ULTRA",
+        1,
+        "8-bit RGB"
+      ],
+      "widgets_values_named": {
+        "resize_type": "scale by multiplier",
+        "resize_type.scale": 2,
+        "quality": "ULTRA",
+        "strength": 1,
+        "image_encoding": "8-bit RGB"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 27,
       "type": "ImageBlend",
-      "pos": [500, 20],
-      "size": [260, 102],
+      "pos": [440, -160],
+      "size": [280, 102],
       "flags": {},
       "order": 16,
+      "mode": 0,
+      "title": "Blend 0 deg + RTX VSR (80:20)",
+      "inputs": [
+        {
+          "name": "image1",
+          "type": "IMAGE",
+          "link": 14
+        },
+        {
+          "name": "image2",
+          "type": "IMAGE",
+          "link": 33
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [47]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageBlend"
+      },
+      "widgets_values": [
+        0.2,
+        "normal"
+      ],
+      "widgets_values_named": {
+        "blend_factor": 0.2,
+        "blend_mode": "normal"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 28,
+      "type": "ImageBlend",
+      "pos": [440, 280],
+      "size": [280, 102],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "title": "Blend 180 deg + RTX VSR (80:20)",
+      "inputs": [
+        {
+          "name": "image1",
+          "type": "IMAGE",
+          "link": 16
+        },
+        {
+          "name": "image2",
+          "type": "IMAGE",
+          "link": 48
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [49]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageBlend"
+      },
+      "widgets_values": [
+        0.2,
+        "normal"
+      ],
+      "widgets_values_named": {
+        "blend_factor": 0.2,
+        "blend_mode": "normal"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 29,
+      "type": "ImageBlend",
+      "pos": [440, 840],
+      "size": [280, 102],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "title": "Blend 90 deg + RTX VSR (80:20)",
+      "inputs": [
+        {
+          "name": "image1",
+          "type": "IMAGE",
+          "link": 19
+        },
+        {
+          "name": "image2",
+          "type": "IMAGE",
+          "link": 51
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [52]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageBlend"
+      },
+      "widgets_values": [
+        0.2,
+        "normal"
+      ],
+      "widgets_values_named": {
+        "blend_factor": 0.2,
+        "blend_mode": "normal"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 33,
+      "type": "ImageBlend",
+      "pos": [440, 1400],
+      "size": [280, 102],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "title": "Blend 270 deg + RTX VSR (80:20)",
+      "inputs": [
+        {
+          "name": "image1",
+          "type": "IMAGE",
+          "link": 31
+        },
+        {
+          "name": "image2",
+          "type": "IMAGE",
+          "link": 54
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [55]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageBlend"
+      },
+      "widgets_values": [
+        0.2,
+        "normal"
+      ],
+      "widgets_values_named": {
+        "blend_factor": 0.2,
+        "blend_mode": "normal"
+      },
+      "color": "#223",
+      "bgcolor": "#335"
+    },
+    {
+      "id": 21,
+      "type": "ImageBlend",
+      "pos": [1080, 40],
+      "size": [260, 102],
+      "flags": {},
+      "order": 22,
       "mode": 0,
       "title": "Blend 0 + 180 (70:30)",
       "inputs": [
         {
           "name": "image1",
           "type": "IMAGE",
-          "link": 14
+          "link": 47
         },
         {
           "name": "image2",
@@ -876,10 +1180,10 @@
     {
       "id": 22,
       "type": "ImageBlend",
-      "pos": [500, 920],
+      "pos": [1080, 1020],
       "size": [260, 102],
       "flags": {},
-      "order": 17,
+      "order": 23,
       "mode": 0,
       "title": "Blend 90 + 270 (50:50)",
       "inputs": [
@@ -917,10 +1221,10 @@
     {
       "id": 23,
       "type": "ImageBlend",
-      "pos": [840, 420],
+      "pos": [1400, 480],
       "size": [280, 102],
       "flags": {},
-      "order": 18,
+      "order": 24,
       "mode": 0,
       "title": "Blend 4-Direction Ensemble (65:35)",
       "inputs": [
@@ -939,7 +1243,7 @@
         {
           "name": "IMAGE",
           "type": "IMAGE",
-          "links": [36]
+          "links": [37, 38]
         }
       ],
       "properties": {
@@ -956,55 +1260,12 @@
       }
     },
     {
-      "id": 24,
-      "type": "ImageBlend",
-      "pos": [1200, 120],
-      "size": [300, 102],
-      "flags": {},
-      "order": 19,
-      "mode": 0,
-      "title": "Blend SeedVR2 + RTX VSR (80:20)",
-      "inputs": [
-        {
-          "name": "image1",
-          "type": "IMAGE",
-          "link": 36
-        },
-        {
-          "name": "image2",
-          "type": "IMAGE",
-          "link": 33
-        }
-      ],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [37, 38]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "Node name for S&R": "ImageBlend"
-      },
-      "widgets_values": [
-        0.2,
-        "normal"
-      ],
-      "widgets_values_named": {
-        "blend_factor": 0.2,
-        "blend_mode": "normal"
-      },
-      "color": "#223",
-      "bgcolor": "#335"
-    },
-    {
       "id": 25,
       "type": "SaveImage",
-      "pos": [1580, -120],
+      "pos": [1740, 260],
       "size": [315, 270],
       "flags": {},
-      "order": 20,
+      "order": 25,
       "mode": 0,
       "inputs": [
         {
@@ -1028,10 +1289,10 @@
     {
       "id": 26,
       "type": "ImageCompare",
-      "pos": [1580, 200],
+      "pos": [1740, 580],
       "size": [340, 340],
       "flags": {},
-      "order": 21,
+      "order": 26,
       "mode": 0,
       "inputs": [
         {
@@ -1058,24 +1319,24 @@
   ],
   "links": [
     [1, 1, 0, 10, 0, "IMAGE"],
-    [2, 4, 0, 10, 1, "SEEDVR2_TRT_DIT"],
-    [3, 4, 0, 12, 1, "SEEDVR2_TRT_DIT"],
-    [4, 4, 0, 15, 1, "SEEDVR2_TRT_DIT"],
-    [5, 4, 0, 18, 1, "SEEDVR2_TRT_DIT"],
-    [6, 5, 0, 10, 2, "SEEDVR2_TRT_VAE"],
-    [7, 5, 0, 12, 2, "SEEDVR2_TRT_VAE"],
-    [8, 5, 0, 15, 2, "SEEDVR2_TRT_VAE"],
-    [9, 5, 0, 18, 2, "SEEDVR2_TRT_VAE"],
+    [2, 4, 0, 10, 1, "SEEDVR2_DIT"],
+    [3, 4, 0, 12, 1, "SEEDVR2_DIT"],
+    [4, 4, 0, 15, 1, "SEEDVR2_DIT"],
+    [5, 4, 0, 18, 1, "SEEDVR2_DIT"],
+    [6, 5, 0, 10, 2, "SEEDVR2_VAE"],
+    [7, 5, 0, 12, 2, "SEEDVR2_VAE"],
+    [8, 5, 0, 15, 2, "SEEDVR2_VAE"],
+    [9, 5, 0, 18, 2, "SEEDVR2_VAE"],
     [10, 1, 0, 11, 0, "IMAGE"],
     [11, 1, 0, 14, 0, "IMAGE"],
     [12, 1, 0, 17, 0, "IMAGE"],
     [13, 1, 0, 20, 0, "IMAGE"],
-    [14, 10, 0, 21, 0, "IMAGE"],
+    [14, 10, 0, 27, 0, "IMAGE"],
     [15, 11, 0, 12, 0, "IMAGE"],
-    [16, 12, 0, 13, 0, "IMAGE"],
+    [16, 12, 0, 28, 0, "IMAGE"],
     [17, 13, 0, 21, 1, "IMAGE"],
     [18, 14, 0, 15, 0, "IMAGE"],
-    [19, 15, 0, 16, 0, "IMAGE"],
+    [19, 15, 0, 29, 0, "IMAGE"],
     [20, 2, 0, 10, 5, "INT"],
     [21, 2, 0, 12, 5, "INT"],
     [22, 2, 0, 15, 5, "INT"],
@@ -1087,18 +1348,27 @@
     [28, 16, 0, 22, 0, "IMAGE"],
     [29, 17, 0, 18, 0, "IMAGE"],
     [30, 1, 0, 26, 0, "IMAGE"],
-    [31, 18, 0, 19, 0, "IMAGE"],
+    [31, 18, 0, 33, 0, "IMAGE"],
     [32, 19, 0, 22, 1, "IMAGE"],
-    [33, 20, 0, 24, 1, "IMAGE"],
+    [33, 20, 0, 27, 1, "IMAGE"],
     [34, 21, 0, 23, 0, "IMAGE"],
     [35, 22, 0, 23, 1, "IMAGE"],
-    [36, 23, 0, 24, 0, "IMAGE"],
-    [37, 24, 0, 25, 0, "IMAGE"],
-    [38, 24, 0, 26, 1, "IMAGE"],
-    [40, 5, 0, 10, 3, "SEEDVR2_TRT_VAE"],
-    [41, 5, 0, 12, 3, "SEEDVR2_TRT_VAE"],
-    [42, 5, 0, 15, 3, "SEEDVR2_TRT_VAE"],
-    [43, 5, 0, 18, 3, "SEEDVR2_TRT_VAE"]
+    [37, 23, 0, 25, 0, "IMAGE"],
+    [38, 23, 0, 26, 1, "IMAGE"],
+    [40, 5, 0, 10, 3, "SEEDVR2_VAE"],
+    [41, 5, 0, 12, 3, "SEEDVR2_VAE"],
+    [42, 5, 0, 15, 3, "SEEDVR2_VAE"],
+    [43, 5, 0, 18, 3, "SEEDVR2_VAE"],
+    [44, 11, 0, 30, 0, "IMAGE"],
+    [45, 14, 0, 31, 0, "IMAGE"],
+    [46, 17, 0, 32, 0, "IMAGE"],
+    [47, 27, 0, 21, 0, "IMAGE"],
+    [48, 30, 0, 28, 1, "IMAGE"],
+    [49, 28, 0, 13, 0, "IMAGE"],
+    [51, 31, 0, 29, 1, "IMAGE"],
+    [52, 29, 0, 16, 0, "IMAGE"],
+    [54, 32, 0, 33, 1, "IMAGE"],
+    [55, 33, 0, 19, 0, "IMAGE"]
   ],
   "groups": [
     {
@@ -1109,21 +1379,21 @@
     },
     {
       "id": 2,
-      "title": "4-Direction SeedVR2 Upscale (0 / 180 / 90 / 270)",
-      "bounding": [-690, -400, 1100, 2200],
+      "title": "4-Direction SeedVR2 + RTX VSR 20% Per-Rotation",
+      "bounding": [-690, -400, 1740, 2280],
       "color": "#3f789e"
     },
     {
       "id": 3,
-      "title": "Weighted Ensemble + RTX VSR 20% Blend",
-      "bounding": [470, -400, 1060, 1460],
+      "title": "Weighted 4-Direction Ensemble",
+      "bounding": [1050, -400, 660, 1600],
       "color": "#8A8"
     }
   ],
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.45,
+      "scale": 0.42,
       "offset": [1280, 480]
     },
     "frontendVersion": "1.59.15"
