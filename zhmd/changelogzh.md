@@ -7,6 +7,13 @@
 
 # 更新日志
 
+## v1.7.6 — 2026-12-13
+- **摘要：** 修复 ComfyUI 0.46+ 上模型加载时的 `ImportError`：
+  - **原因：** ComfyUI 0.46.0 移除了 `comfy.model_management` 的 `lowvram_available` 模块全局变量（directml 支持移除的一部分）。DisTorch2 的 `patched_load_models_gpu` 在函数体内按名导入该变量，因此启动与任务入队都能通过，而首次模型加载时抛出 `ImportError: cannot import name 'lowvram_available'`。
+  - **修复：** 该导入行只保留 `VRAMState`、`vram_state` 与 `MIN_WEIGHT_MEMORY_RATIO`，新增 `_lowvram_available()` 辅助函数：ComfyUI <= 0.45.x 上通过 `hasattr` 读取原模块全局并返回其布尔值，否则返回 `True`——与 0.46+ 中低显存分支无条件进入的语义一致。
+  - **加载行为不变：** 0.45.x 下辅助函数返回与原全局变量相同的值；0.46+ 下补丁加载器与本体 `load_models_gpu` 进入同一低显存分支。失败处理与加载路径本身保持原样。
+- **技术详情：** 参见 [v1.7.6 发行说明](v1.7.6.md) 获取完整说明
+
 ## v1.7.5 — 2026-12-08
 - **摘要：** 无法加载 TensorRT 引擎时，现在会说明原因，而不再只给出一个路径：
   - **错误中附带运行时有效性：** 当 `deserialize_cuda_engine()` 返回 `None` 时，VAE 编码器与解码器会输出 `tensorrt-rtx` 运行时版本、引擎路径与尺寸，以及运行时自身的有效性标志（`VERSION_MISMATCH`、`UNSUPPORTED_CC`、`OLD_CUDA_DRIVER`、`OLD_CUDA_RUNTIME`、`INSUFFICIENT_GPU_MEMORY`、`MALFORMED_ENGINE`、`CUDA_ERROR`）。

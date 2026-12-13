@@ -7,6 +7,13 @@
 
 # Changelog
 
+## v1.7.6 — 2026-12-13
+- **Summary:** Fixed the `ImportError` at model-load time on ComfyUI 0.46+:
+  - **Cause:** ComfyUI 0.46.0 removed the `lowvram_available` module global from `comfy.model_management` (directml support removal). The DisTorch2 `patched_load_models_gpu` imported it by name inside the function body, so startup and queueing succeeded, but the first model load raised `ImportError: cannot import name 'lowvram_available'`.
+  - **Fix:** The import now takes only `VRAMState`, `vram_state` and `MIN_WEIGHT_MEMORY_RATIO`, and a `_lowvram_available()` helper reads the module global through `hasattr` on ComfyUI <= 0.45.x and returns `True` otherwise, matching the 0.46+ semantics where the low-vram branch is taken unconditionally.
+  - **Load behavior unchanged:** on 0.45.x the helper returns the same value the global carried, and on 0.46+ the patched loader evaluates the same low-vram branch the core `load_models_gpu` takes; failure handling and the load path itself stay as before.
+- **Technical Details:** See [v1.7.6 Release Notes](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/releases/tag/v1.7.6) for complete explanation
+
 ## v1.7.5 — 2026-12-08
 - **Summary:** A TensorRT engine that fails to load now reports why, instead of a bare path:
   - **Runtime validity in the error:** when `deserialize_cuda_engine()` returns `None`, the VAE encoder and decoder print the `tensorrt-rtx` runtime version, the engine path and size, and the runtime's own validity flags (`VERSION_MISMATCH`, `UNSUPPORTED_CC`, `OLD_CUDA_DRIVER`, `OLD_CUDA_RUNTIME`, `INSUFFICIENT_GPU_MEMORY`, `MALFORMED_ENGINE`, `CUDA_ERROR`).
