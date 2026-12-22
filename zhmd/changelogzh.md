@@ -7,6 +7,11 @@
 
 # 更新日志
 
+## v1.7.7 — 2026-12-22
+- **摘要：** TensorRT RTX 依赖下限提升至 1.8.2.18：
+  - **`tensorrt-rtx` 1.7.1.116 → 1.8.2.18：** `requirements-windows-cu132.txt` 现要求 `tensorrt-rtx>=1.8.2.18`。与任何 `tensorrt-rtx` 版本变更一样，已构建的 `.rtxplan` 引擎会全部失效：用 `SeedVR2 TRT Build TensorRT VAE Engines` 节点或 `scripts/prepare_tensorrt.py` 重建全部引擎，然后重启 ComfyUI。
+- **技术详情：** 参见 [v1.7.7 发行说明](v1.7.7.md) 获取完整说明
+
 ## v1.7.6 — 2026-12-13
 - **摘要：** 修复 ComfyUI 0.46+ 上模型加载时的 `ImportError`：
   - **原因：** ComfyUI 0.46.0 移除了 `comfy.model_management` 的 `lowvram_available` 模块全局变量（directml 支持移除的一部分）。DisTorch2 的 `patched_load_models_gpu` 在函数体内按名导入该变量，因此启动与任务入队都能通过，而首次模型加载时抛出 `ImportError: cannot import name 'lowvram_available'`。

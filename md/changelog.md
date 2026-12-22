@@ -7,6 +7,11 @@
 
 # Changelog
 
+## v1.7.7 — 2026-12-22
+- **Summary:** TensorRT RTX dependency minimum raised to 1.8.2.18:
+  - **`tensorrt-rtx` 1.7.1.116 → 1.8.2.18:** `requirements-windows-cu132.txt` now requires `tensorrt-rtx>=1.8.2.18`. Every `tensorrt-rtx` version change invalidates the `.rtxplan` engines already built: rebuild every engine with the `SeedVR2 TRT Build TensorRT VAE Engines` node or `scripts/prepare_tensorrt.py`, then restart ComfyUI.
+- **Technical Details:** See [v1.7.7 Release Notes](https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/releases/tag/v1.7.7) for complete explanation
+
 ## v1.7.6 — 2026-12-13
 - **Summary:** Fixed the `ImportError` at model-load time on ComfyUI 0.46+:
   - **Cause:** ComfyUI 0.46.0 removed the `lowvram_available` module global from `comfy.model_management` (directml support removal). The DisTorch2 `patched_load_models_gpu` imported it by name inside the function body, so startup and queueing succeeded, but the first model load raised `ImportError: cannot import name 'lowvram_available'`.
